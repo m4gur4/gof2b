@@ -7,7 +7,7 @@ import (
 	"sort"
 	"time"
 
-	"gof2b/internal/f2b"
+	"github.com/m4gur4/gof2b/internal/f2b"
 )
 
 // A jail that also watches rotated copies of its logs reads a whole day of old

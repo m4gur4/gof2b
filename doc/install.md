@@ -67,6 +67,13 @@ GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o gof
 
 Для сервера на ARM замініть `amd64` на `arm64`.
 
+Якщо Go є на самому сервері, програму можна встановити однією командою, без копіювання файлів:
+
+```bash
+go install github.com/m4gur4/gof2b@latest
+sudo install -m 755 ~/go/bin/gof2b /usr/local/bin/gof2b
+```
+
 Номер версії записано в `version.go`. Під час збірки його можна задати іншим, не змінюючи коду: додайте до `-ldflags` `-X main.version=0.9.1`.
 
 Перевірка коду перед збіркою: `go test ./...`.

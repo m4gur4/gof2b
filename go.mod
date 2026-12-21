@@ -1,4 +1,4 @@
-module gof2b
+module github.com/m4gur4/gof2b
 
 go 1.27.5
 

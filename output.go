@@ -15,7 +15,7 @@ import (
 
 	"github.com/rivo/tview"
 
-	"gof2b/internal/f2b"
+	"github.com/m4gur4/gof2b/internal/f2b"
 )
 
 const timeFormat = "2006-01-02 15:04:05"

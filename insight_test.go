@@ -14,7 +14,7 @@ import (
 
 	"github.com/gdamore/tcell/v2"
 
-	"gof2b/internal/f2b"
+	"github.com/m4gur4/gof2b/internal/f2b"
 )
 
 var insightNow = time.Date(2026, 12, 21, 15, 35, 0, 0, time.Local)

@@ -13,9 +13,9 @@ import (
 	"testing"
 	"time"
 
-	"gof2b/internal/f2b"
-	"gof2b/internal/geo"
-	"gof2b/internal/geo/geotest"
+	"github.com/m4gur4/gof2b/internal/f2b"
+	"github.com/m4gur4/gof2b/internal/geo"
+	"github.com/m4gur4/gof2b/internal/geo/geotest"
 )
 
 // countryFixture bans addresses from 20 countries: country k (C01..C20) has

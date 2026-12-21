@@ -10,8 +10,8 @@ import (
 	"sync"
 	"testing"
 
-	"gof2b/internal/geo"
-	"gof2b/internal/geo/geotest"
+	"github.com/m4gur4/gof2b/internal/geo"
+	"github.com/m4gur4/gof2b/internal/geo/geotest"
 )
 
 func TestCountry(t *testing.T) {

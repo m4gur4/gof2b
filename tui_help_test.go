@@ -10,7 +10,7 @@ import (
 
 	"github.com/gdamore/tcell/v2"
 
-	"gof2b/internal/f2b"
+	"github.com/m4gur4/gof2b/internal/f2b"
 )
 
 // The help window fits a small terminal: it shrinks, and the arrows scroll it

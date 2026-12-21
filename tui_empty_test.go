@@ -9,7 +9,7 @@ import (
 
 	"github.com/gdamore/tcell/v2"
 
-	"gof2b/internal/f2b"
+	"github.com/m4gur4/gof2b/internal/f2b"
 )
 
 // pressAround presses every key that moves the selection in the table.

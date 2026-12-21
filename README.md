@@ -46,6 +46,12 @@ GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o gof
 go test ./...
 ```
 
+Або одразу встановити з репозиторію:
+
+```bash
+go install github.com/m4gur4/gof2b@latest
+```
+
 ## Документація
 
 Українською, у теці [doc](doc/README.md): встановлення, екран і клавіші, команди, аналіз, перевірка налаштувань, звіт, джерела даних, вирішення проблем.

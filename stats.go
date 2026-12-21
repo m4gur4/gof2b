@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	"gof2b/internal/f2b"
+	"github.com/m4gur4/gof2b/internal/f2b"
 )
 
 // periods are the look-back windows of the statistics, shortest first.

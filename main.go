@@ -17,7 +17,7 @@ import (
 	"strings"
 	"time"
 
-	"gof2b/internal/f2b"
+	"github.com/m4gur4/gof2b/internal/f2b"
 )
 
 var usage = versionLine() + ` - view and manage fail2ban bans

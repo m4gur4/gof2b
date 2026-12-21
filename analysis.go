@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"gof2b/internal/f2b"
+	"github.com/m4gur4/gof2b/internal/f2b"
 )
 
 const (

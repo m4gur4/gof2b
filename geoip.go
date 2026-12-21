@@ -9,8 +9,8 @@ import (
 	"strings"
 	"time"
 
-	"gof2b/internal/f2b"
-	"gof2b/internal/geo"
+	"github.com/m4gur4/gof2b/internal/f2b"
+	"github.com/m4gur4/gof2b/internal/geo"
 )
 
 // openGeo opens the GeoIP database the --geoip flag names: "" looks in the
