@@ -1,0 +1,539 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{.Title}}</title>
+<meta name="generator" content="{{.Version}}">
+<style>
+:root {
+  color-scheme: light;
+  --plane: #f9f9f9;
+  --surface: #ffffff;
+  --ink: #191919;
+  --ink-2: #666666;
+  --grid: #e7e7e7;
+  --axis: #c2c2c2;
+  --border: rgba(11, 11, 11, 0.10);
+  --series: #257de0;
+  --hover: rgba(11, 11, 11, 0.04);
+  --warning: #fbb315;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --plane: #0b0b0b;
+    --surface: #191919;
+    --ink: #efefef;
+    --ink-2: #9c9c9c;
+    --grid: #303030;
+    --axis: #474747;
+    --border: rgba(255, 255, 255, 0.10);
+    --series: #338ced;
+    --hover: rgba(255, 255, 255, 0.06);
+  }
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--plane);
+  color: var(--ink);
+  font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+main { max-width: 1120px; margin: 0 auto; padding: 24px 16px 48px; }
+h1 { font-size: 22px; margin: 0 0 4px; }
+h2 { font-size: 15px; margin: 0; }
+.meta, .sub, footer { color: var(--ink-2); font-size: 13px; }
+.meta { margin: 0; }
+.sub { margin: 2px 0 12px; }
+footer { margin-top: 24px; }
+.note {
+  margin: 12px 0 0; padding: 8px 12px;
+  background: var(--surface); border: 1px solid var(--border);
+  border-left: 4px solid var(--warning); border-radius: 6px;
+}
+.card {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 8px; padding: 16px; margin-top: 16px; min-width: 0;
+}
+.tiles {
+  display: grid; gap: 12px; margin-top: 16px;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+}
+.tile { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 12px 16px; }
+.tile .label { color: var(--ink-2); font-size: 13px; }
+.tile .value { font-size: 28px; font-weight: 600; line-height: 1.2; }
+.tile .extra { color: var(--ink-2); font-size: 12px; min-height: 1.45em; }
+.grid2 { display: grid; gap: 0 16px; grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr)); }
+.grid2 .card { margin-top: 16px; }
+
+.chart { position: relative; }
+.chart svg { display: block; outline-offset: 2px; }
+.chart text { fill: var(--ink-2); font-size: 11px; font-variant-numeric: tabular-nums; }
+.chart text.peak { fill: var(--ink); font-weight: 600; }
+.chart .gridline { stroke: var(--grid); stroke-width: 1; }
+.chart .baseline { stroke: var(--axis); stroke-width: 1; }
+.chart .bar { fill: var(--series); }
+.chart .bar.partial { fill-opacity: 0.45; }
+.chart .bar.on { fill-opacity: 0.75; }
+.chart .hit { fill: transparent; }
+.chart .hit.on { fill: var(--hover); }
+.tip {
+  position: absolute; z-index: 2; pointer-events: none;
+  min-width: 150px; max-width: 260px; padding: 8px 10px;
+  background: var(--surface); color: var(--ink);
+  border: 1px solid var(--border); border-radius: 6px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18); font-size: 12px;
+}
+.tip .tv { font-size: 14px; font-weight: 600; }
+.tip .tl { color: var(--ink-2); margin-bottom: 4px; }
+.tip .tr { display: flex; gap: 8px; }
+.tip .tr b { min-width: 2.5em; text-align: right; font-variant-numeric: tabular-nums; }
+.tip .tr span { color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+table { border-collapse: collapse; width: 100%; }
+th, td { padding: 5px 10px; text-align: left; white-space: nowrap; border-bottom: 1px solid var(--grid); }
+th { color: var(--ink-2); font-weight: 600; font-size: 12px; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+td.zero, td.muted { color: var(--ink-2); }
+.note a { color: inherit; }
+code { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 0.92em; }
+.findings { list-style: none; margin: 0; padding: 0; }
+.findings li { padding: 10px 12px; border-left: 4px solid var(--axis); border-bottom: 1px solid var(--grid); }
+.findings li:last-child { border-bottom: 0; }
+.findings .f-problem { border-left-color: #dc3c3d; }
+.findings .f-warning { border-left-color: #fbb315; }
+.findings .f-ok { border-left-color: #0aac23; }
+.findings .badge { display: inline-block; min-width: 5.5em; font-size: 12px; font-weight: 600; color: var(--ink-2); }
+.findings .detail, .findings .fix { margin: 2px 0 0 5.5em; padding-left: 4px; color: var(--ink-2); overflow-wrap: anywhere; }
+.findings .fix { color: var(--ink); margin-top: 6px; }
+.cc { display: inline-block; min-width: 2.2em; font-weight: 600; font-variant-numeric: tabular-nums; }
+table.matrix th[title] { cursor: help; text-decoration: underline dotted; text-underline-offset: 3px; }
+tr.sum td { font-weight: 600; }
+tbody tr:last-child td { border-bottom: 0; }
+.scroll { overflow: auto; }
+.scroll.tall { max-height: 620px; }
+.scroll.tall th { position: sticky; top: 0; background: var(--surface); box-shadow: 0 1px 0 var(--grid); }
+details { margin-top: 10px; }
+summary { cursor: pointer; color: var(--ink-2); font-size: 13px; }
+details .scroll { max-height: 320px; margin-top: 8px; }
+
+.bars { display: grid; grid-template-columns: max-content 1fr; gap: 6px 12px; align-items: center; margin-top: 12px; }
+.bars .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 220px; }
+.bars .track { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.bars .bar {
+  height: 12px; background: var(--series); border-radius: 0 4px 4px 0;
+  width: calc((100% - 5em) * var(--f));
+}
+.bars .val { font-variant-numeric: tabular-nums; }
+
+.controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 12px 0; }
+.controls input, .controls select {
+  font: inherit; color: var(--ink); background: var(--surface);
+  border: 1px solid var(--axis); border-radius: 6px; padding: 5px 8px;
+}
+.controls input { width: 240px; max-width: 100%; }
+.controls .count { color: var(--ink-2); font-size: 13px; }
+th button {
+  font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer;
+}
+th button:hover, th button:focus-visible { color: var(--ink); }
+th[aria-sort="ascending"] button::after { content: " \25B2"; }
+th[aria-sort="descending"] button::after { content: " \25BC"; }
+.empty { color: var(--ink-2); padding: 12px 0 0; }
+@media print {
+  body { background: #fff; }
+  .card, .tile { break-inside: avoid; }
+  .tip, .controls { display: none; }
+  .scroll.tall, details .scroll { max-height: none; overflow: visible; }
+}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <h1>fail2ban report{{if .Host}} &middot; {{.Host}}{{end}}</h1>
+  <p class="meta">Generated {{.Generated}}{{if .Offline}} from an offline copy of the data{{end}} &middot; history: {{.Source}}{{if .GeoIP}} &middot; countries: {{.GeoIP}}{{end}}</p>
+  {{if .Note}}<p class="note"><span aria-hidden="true">&#9888;</span> <strong>Incomplete history.</strong> {{.Note}}</p>{{end}}
+  {{if .DoctorTrouble}}<p class="note"><span aria-hidden="true">&#9888;</span> <strong>Check-up: {{.DoctorSummary}}.</strong> <a href="#checkup">See what was found</a>.</p>{{end}}
+</header>
+
+<section class="tiles" aria-label="Summary">
+  {{range .Tiles}}<div class="tile">
+    <div class="label">{{.Label}}</div>
+    <div class="value">{{.Value}}</div>
+    <div class="extra">{{.Extra}}</div>
+  </div>
+  {{end}}
+</section>
+
+<section class="card">
+  <h2>Bans per hour</h2>
+  <p class="sub">Last {{len .HourRows}} hours. The last bar is the hour in progress.</p>
+  <div class="chart"><div id="hourly"></div><div class="tip" id="tip" hidden></div></div>
+  <details>
+    <summary>Show as a table</summary>
+    <div class="scroll"><table>
+      <thead><tr><th>Hour starting</th><th class="num">Bans</th></tr></thead>
+      <tbody>{{range .HourRows}}<tr><td>{{.Label}}</td><td class="num">{{num .Bans}}</td></tr>{{end}}</tbody>
+    </table></div>
+  </details>
+</section>
+
+<div class="grid2">
+<section class="card">
+  <h2>Bans per period</h2>
+  <p class="sub">New bans issued in the last hours, by jail.</p>
+  <div class="scroll"><table>
+    <thead><tr><th>Jail</th>{{range .Periods}}<th class="num">{{.}}</th>{{end}}</tr></thead>
+    <tbody>
+    {{range .Jails}}<tr><td>{{.Name}}</td>{{range .Counts}}<td class="num">{{num .}}</td>{{end}}</tr>
+    {{end}}<tr class="sum"><td>Total</td>{{range .Total}}<td class="num">{{num .}}</td>{{end}}</tr>
+    <tr><td>Unique IPs</td>{{range .Unique}}<td class="num">{{num .}}</td>{{end}}</tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section class="card">
+  <h2>Banned now, by jail</h2>
+  <p class="sub">{{num .ActiveTotal}} bans in force in {{.ActiveJails}} jail(s).</p>
+  {{if .ActiveBars}}<div class="bars">
+    {{range .ActiveBars}}<div class="name" title="{{.Name}}">{{.Name}}</div>
+    <div class="track"><div class="bar" style="--f: {{.Fraction}}"></div><span class="val">{{num .Value}}</span></div>
+    {{end}}
+  </div>{{else}}<p class="empty">Nothing is banned.</p>{{end}}
+</section>
+</div>
+
+{{if .Countries}}{{with .Countries}}
+<div class="grid2">
+<section class="card">
+  <h2>Bans by country</h2>
+  <p class="sub">New bans issued in the last hours, by the country of the address.</p>
+  {{if .Rows}}<div class="scroll"><table>
+    <thead><tr><th>Country</th>{{range $.Periods}}<th class="num">{{.}}</th>{{end}}<th class="num">Share</th></tr></thead>
+    <tbody>
+    {{range .Rows}}<tr>{{if .Code}}<td><span class="cc">{{.Code}}</span> {{or .Name ""}}</td>{{else}}<td class="muted">{{.Name}}</td>{{end}}{{range .Counts}}<td class="num">{{num .}}</td>{{end}}<td class="num">{{.Share}}</td></tr>
+    {{end}}</tbody>
+  </table></div>{{else}}<p class="empty">No bans in the last {{$.TopSpan}}.</p>{{end}}
+</section>
+
+<section class="card">
+  <h2>Banned now, by country</h2>
+  <p class="sub">Bans in force, by the country of the address.</p>
+  {{if .ActiveBars}}<div class="bars">
+    {{range .ActiveBars}}<div class="name" title="{{.Name}}">{{.Name}}</div>
+    <div class="track"><div class="bar" style="--f: {{.Fraction}}"></div><span class="val">{{num .Value}}</span></div>
+    {{end}}
+  </div>{{else}}<p class="empty">Nothing is banned.</p>{{end}}
+</section>
+</div>
+
+<section class="card">
+  <h2>Bans by jail and country</h2>
+  <p class="sub">Bans issued in the last {{$.TopSpan}}: which jails banned addresses from which countries. Hover a country code for its name.</p>
+  {{if .JailRows}}<div class="scroll"><table class="matrix">
+    <thead><tr><th>Jail</th>{{range .Columns}}<th class="num" title="{{.Title}}">{{.Code}}</th>{{end}}<th class="num">Total</th></tr></thead>
+    <tbody>
+    {{range .JailRows}}<tr><td>{{.Jail}}</td>{{range .Counts}}{{if .}}<td class="num">{{num .}}</td>{{else}}<td class="num zero">&middot;</td>{{end}}{{end}}<td class="num">{{num .Total}}</td></tr>
+    {{end}}<tr class="sum"><td>All jails</td>{{range .ColTotals}}<td class="num">{{num .}}</td>{{end}}<td class="num">{{num .Total}}</td></tr>
+    </tbody>
+  </table></div>{{else}}<p class="empty">No bans in the last {{$.TopSpan}}.</p>{{end}}
+</section>
+{{end}}{{end}}
+
+<section class="card">
+  <h2>Repeatedly banned IPs</h2>
+  <p class="sub">Addresses banned more than once in the last {{.TopSpan}}.</p>
+  {{if .Top}}<div class="scroll"><table>
+    <thead><tr><th>IP</th>{{if .GeoIP}}<th>Country</th>{{end}}<th class="num">Bans</th><th>Last ban</th><th>Jails</th></tr></thead>
+    <tbody>{{range .Top}}<tr><td>{{.IP}}</td>{{if $.GeoIP}}<td>{{or .Country "-"}}</td>{{end}}<td class="num">{{.Bans}}</td><td>{{.Last}}</td><td>{{.Jails}}</td></tr>
+    {{end}}</tbody>
+  </table></div>{{else}}<p class="empty">None.</p>{{end}}
+</section>
+
+{{if .Doctor}}
+<section class="card" id="checkup">
+  <h2>Check-up</h2>
+  <p class="sub">What <code>gof2b doctor</code> finds in this fail2ban setup: {{.DoctorSummary}}.</p>
+  <ul class="findings">
+  {{range .Doctor}}<li class="f-{{lower .Level}}"><span class="badge">{{.Level}}</span> <strong>{{.Title}}</strong>
+    {{range .Detail}}<div class="detail">{{.}}</div>{{end}}
+    {{if .Fix}}<div class="fix"><strong>What to do:</strong> {{.Fix}}</div>{{end}}</li>
+  {{end}}</ul>
+</section>
+{{end}}
+
+{{with .Analysis}}
+{{if .Reread}}<p class="note"><span aria-hidden="true">&#9888;</span> {{num .Reread}} attempts logged right after log rotation are left out of the tables below: they are old log lines read again. See the check-up.</p>{{end}}
+{{range .Tables}}
+<section class="card">
+  <h2>{{.Title}}</h2>
+  {{if .Note}}<p class="sub">{{.Note}}</p>{{end}}
+  {{if .Rows}}{{$cols := .Cols}}<div class="scroll"><table>
+    <thead><tr>{{range .Cols}}<th{{if .Num}} class="num"{{end}}>{{heading .Name}}</th>{{end}}</tr></thead>
+    <tbody>
+    {{range .BodyRows}}<tr>{{range $i, $cell := .}}<td{{if (index $cols $i).Num}} class="num"{{end}}>{{$cell}}</td>{{end}}</tr>
+    {{end}}{{range .FootRows}}<tr class="sum">{{range $i, $cell := .}}<td{{if (index $cols $i).Num}} class="num"{{end}}>{{$cell}}</td>{{end}}</tr>
+    {{end}}</tbody>
+  </table></div>{{else}}<p class="empty">{{.Empty}}</p>{{end}}
+</section>
+{{end}}{{end}}
+
+<section class="card">
+  <h2>Banned now</h2>
+  <p class="sub">Every ban in force when the report was generated.</p>
+  {{if .Bans}}<div class="controls">
+    <input type="search" id="q" placeholder="Filter by IP, jail{{if .GeoIP}} or country code{{end}}" aria-label="Filter by IP, jail{{if .GeoIP}} or country code{{end}}">
+    <select id="jail" aria-label="Jail">
+      <option value="">All jails</option>
+      {{range .JailNames}}<option>{{.}}</option>{{end}}
+    </select>
+    <span class="count" id="shown">{{num .ActiveTotal}} bans</span>
+  </div>
+  <div class="scroll tall"><table id="bans">
+    <thead><tr>
+      <th aria-sort="descending"><button type="button" data-key="s">Banned at</button></th>
+      <th><button type="button" data-key="j">Jail</button></th>
+      <th><button type="button" data-key="k">IP</button></th>
+      {{if .GeoIP}}<th><button type="button" data-key="c">Country</button></th>{{end}}
+      <th><button type="button" data-key="l">Length</button></th>
+      <th><button type="button" data-key="x">Expires at</button></th>
+    </tr></thead>
+    <tbody>
+    {{range .Bans}}<tr data-s="{{.Start}}" data-k="{{.Key}}" data-l="{{.Seconds}}" data-x="{{.End}}" data-c="{{.Country}}"><td>{{.At}}</td><td>{{.Jail}}</td><td>{{.IP}}</td>{{if $.GeoIP}}<td>{{or .Country "-"}}</td>{{end}}<td>{{.Length}}</td><td>{{.Expires}}</td></tr>
+    {{end}}</tbody>
+  </table></div>{{else}}<p class="empty">Nothing is banned.</p>{{end}}
+</section>
+
+<footer>Generated by {{.Version}}, free software under the GNU GPL v3 or later. Times are in the time zone of the machine that made the report.</footer>
+</main>
+
+<script>var REPORT = {{.Chart}};</script>
+<script>
+(function () {
+  "use strict";
+  var data = REPORT.hourly || [];
+  var root = document.getElementById("hourly");
+  var tip = document.getElementById("tip");
+  if (!root || !data.length) { return; }
+  var NS = "http://www.w3.org/2000/svg";
+  var H = 250, M = { l: 46, r: 12, t: 24, b: 38 };
+  var active = -1, marks = [], geom = null;
+
+  function el(name, attrs, parent) {
+    var e = document.createElementNS(NS, name);
+    for (var k in attrs) { e.setAttribute(k, attrs[k]); }
+    if (parent) { parent.appendChild(e); }
+    return e;
+  }
+  function fmt(n) { return n.toLocaleString("en-US"); }
+  function niceStep(max, count) {
+    var raw = max / count;
+    var pow = Math.pow(10, Math.floor(Math.log(raw) / Math.LN10));
+    var f = raw / pow;
+    var step = (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * pow;
+    return Math.max(1, step);
+  }
+
+  function draw() {
+    var W = root.clientWidth;
+    if (!W) { return; }
+    root.textContent = "";
+    marks = [];
+    var plotW = W - M.l - M.r, plotH = H - M.t - M.b;
+    var band = plotW / data.length;
+    var barW = Math.max(1, Math.min(24, band - 2));
+    var max = 1, peak = 0;
+    data.forEach(function (d, i) { if (d.n > max) { max = d.n; } if (d.n > data[peak].n) { peak = i; } });
+    var step = niceStep(max, 4);
+    var top = Math.ceil(max / step) * step;
+    function y(v) { return M.t + plotH - (v / top) * plotH; }
+
+    var svg = el("svg", {
+      width: W, height: H, viewBox: "0 0 " + W + " " + H, role: "img", tabindex: "0",
+      "aria-label": "Bans per hour, bar chart. Use the left and right arrow keys to read the values."
+    }, root);
+
+    for (var v = 0; v <= top; v += step) {
+      el("line", { x1: M.l, x2: W - M.r, y1: y(v), y2: y(v), "class": v ? "gridline" : "baseline" }, svg);
+      var t = el("text", { x: M.l - 8, y: y(v) + 4, "text-anchor": "end" }, svg);
+      t.textContent = fmt(v);
+    }
+
+    // Hour labels every 6, 12 or 24 hours, whichever leaves room; the date under midnight.
+    var every = band * 6 >= 46 ? 6 : band * 12 >= 46 ? 12 : 24;
+    var dated = false;
+    data.forEach(function (d, i) {
+      if (d.h % every !== 0) { return; }
+      var x = M.l + i * band;
+      if (x < M.l + 14 || x > W - M.r - 14) { return; }
+      var hour = el("text", { x: x, y: H - M.b + 16, "text-anchor": "middle" }, svg);
+      hour.textContent = d.t;
+      if (d.h === 0 || !dated) {
+        var day = el("text", { x: x, y: H - M.b + 30, "text-anchor": "middle" }, svg);
+        day.textContent = d.d;
+        dated = true;
+      }
+    });
+
+    data.forEach(function (d, i) {
+      var x = M.l + i * band + (band - barW) / 2;
+      var h = d.n ? Math.max(1, y(0) - y(d.n)) : 0;
+      var r = Math.min(4, barW / 2, h);
+      var y0 = y(0), y1 = y0 - h;
+      var bar = null;
+      if (h > 0) {
+        bar = el("path", {
+          "class": d.p ? "bar partial" : "bar",
+          d: "M" + x + "," + y0 + "V" + (y1 + r) + "Q" + x + "," + y1 + " " + (x + r) + "," + y1 +
+            "H" + (x + barW - r) + "Q" + (x + barW) + "," + y1 + " " + (x + barW) + "," + (y1 + r) + "V" + y0 + "Z"
+        }, svg);
+      }
+      marks.push({ bar: bar, hit: null, cx: x + barW / 2, top: y1 });
+    });
+
+    // The one direct label: the busiest hour.
+    if (data[peak].n > 0) {
+      var p = marks[peak];
+      var label = el("text", {
+        x: Math.min(Math.max(p.cx, M.l + 16), W - M.r - 16), y: p.top - 6, "text-anchor": "middle", "class": "peak"
+      }, svg);
+      label.textContent = fmt(data[peak].n);
+    }
+
+    // Hit areas span the whole band, so the pointer never has to find a thin bar.
+    data.forEach(function (d, i) {
+      var hit = el("rect", { "class": "hit", x: M.l + i * band, y: M.t - 8, width: band, height: plotH + 8 }, svg);
+      hit.addEventListener("pointerenter", function () { show(i); });
+      hit.addEventListener("pointermove", function () { show(i); });
+      marks[i].hit = hit;
+    });
+    svg.addEventListener("pointerleave", hide);
+    svg.addEventListener("focus", function () { show(active >= 0 ? active : data.length - 1); });
+    svg.addEventListener("blur", hide);
+    svg.addEventListener("keydown", function (ev) {
+      var i = active >= 0 ? active : data.length - 1;
+      if (ev.key === "ArrowLeft") { i = Math.max(0, i - 1); }
+      else if (ev.key === "ArrowRight") { i = Math.min(data.length - 1, i + 1); }
+      else if (ev.key === "Home") { i = 0; }
+      else if (ev.key === "End") { i = data.length - 1; }
+      else if (ev.key === "Escape") { hide(); return; }
+      else { return; }
+      ev.preventDefault();
+      show(i);
+    });
+    geom = { W: W };
+  }
+
+  function mark(i, on) {
+    var m = marks[i];
+    if (!m) { return; }
+    if (m.bar) { m.bar.classList.toggle("on", on); }
+    if (m.hit) { m.hit.classList.toggle("on", on); }
+  }
+
+  function row(parent, cls, text) {
+    var e = document.createElement("div");
+    e.className = cls;
+    e.textContent = text;
+    parent.appendChild(e);
+    return e;
+  }
+
+  function show(i) {
+    if (active === i && !tip.hidden) { return; }
+    if (active >= 0) { mark(active, false); }
+    active = i;
+    mark(i, true);
+    var d = data[i];
+    tip.textContent = "";
+    row(tip, "tv", fmt(d.n) + (d.n === 1 ? " ban" : " bans"));
+    row(tip, "tl", d.l + (d.p ? " (in progress)" : ""));
+    (d.j || []).forEach(function (pair) {
+      var r = row(tip, "tr", "");
+      var b = document.createElement("b");
+      b.textContent = fmt(pair[1]);
+      var s = document.createElement("span");
+      s.textContent = pair[0];
+      r.appendChild(b);
+      r.appendChild(s);
+    });
+    tip.hidden = false;
+    var m = marks[i];
+    var left = Math.min(Math.max(4, m.cx - tip.offsetWidth / 2), geom.W - tip.offsetWidth - 4);
+    var topPos = m.top - tip.offsetHeight - 10;
+    if (topPos < 0) { topPos = Math.min(m.top + 12, H - tip.offsetHeight); }
+    tip.style.left = left + "px";
+    tip.style.top = Math.max(0, topPos) + "px";
+  }
+
+  function hide() {
+    if (active >= 0) { mark(active, false); }
+    tip.hidden = true;
+  }
+
+  // Redraw only when the width really changes: the tooltip goes away with the old drawing.
+  function resized() {
+    if (geom && geom.W === root.clientWidth) { return; }
+    hide();
+    draw();
+  }
+  draw();
+  if (window.ResizeObserver) { new ResizeObserver(resized).observe(root); }
+  else { window.addEventListener("resize", resized); }
+})();
+
+(function () {
+  "use strict";
+  var table = document.getElementById("bans");
+  if (!table) { return; }
+  var body = table.tBodies[0];
+  var rows = Array.prototype.slice.call(body.rows);
+  var q = document.getElementById("q");
+  var jail = document.getElementById("jail");
+  var shown = document.getElementById("shown");
+  rows.forEach(function (r) {
+    r._jail = r.cells[1].textContent;
+    r._text = (r.cells[2].textContent + " " + r._jail).toLowerCase();
+    r._cc = (r.dataset.c || "").toLowerCase();
+  });
+
+  function apply() {
+    var needle = q.value.trim().toLowerCase(), only = jail.value, n = 0;
+    rows.forEach(function (r) {
+      var ok = (!only || r._jail === only) && (!needle || r._text.indexOf(needle) >= 0 || r._cc === needle);
+      r.hidden = !ok;
+      if (ok) { n++; }
+    });
+    var total = rows.length.toLocaleString("en-US");
+    shown.textContent = n === rows.length ? total + " bans" : n.toLocaleString("en-US") + " of " + total + " bans";
+  }
+  q.addEventListener("input", apply);
+  jail.addEventListener("change", apply);
+
+  function key(r, k) {
+    if (k === "j") { return r._jail; }
+    if (k === "k") { return r.dataset.k; }
+    if (k === "c") { return r.dataset.c || "\uffff"; } // unknown countries last
+    return Number(r.dataset[k]);
+  }
+  Array.prototype.forEach.call(table.tHead.querySelectorAll("button"), function (button) {
+    button.addEventListener("click", function () {
+      var th = button.parentNode, k = button.dataset.key;
+      var dir = th.getAttribute("aria-sort") === "ascending" ? -1 : 1;
+      Array.prototype.forEach.call(table.tHead.rows[0].cells, function (c) { c.removeAttribute("aria-sort"); });
+      th.setAttribute("aria-sort", dir > 0 ? "ascending" : "descending");
+      rows.sort(function (a, b) {
+        var x = key(a, k), y = key(b, k);
+        return x < y ? -dir : x > y ? dir : 0;
+      });
+      var frag = document.createDocumentFragment();
+      rows.forEach(function (r) { frag.appendChild(r); });
+      body.appendChild(frag);
+    });
+  });
+})();
+</script>
+</body>
+</html>

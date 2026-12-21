@@ -1,0 +1,11 @@
+# Every text file is stored and checked out with LF line ends, on every
+# system. Go embeds LICENSE, THIRD_PARTY_LICENSES.txt and report.html as they
+# are on disk: a checkout with CRLF would change the program, and the test
+# that compares LICENSE with the official GPL text would fail.
+* text=auto eol=lf
+
+*.png binary
+*.jpg binary
+*.gz binary
+*.mmdb binary
+*.sqlite3 binary

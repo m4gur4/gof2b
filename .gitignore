@@ -1,0 +1,22 @@
+# Program files built from this code.
+/gof2b
+/gof2b.exe
+/gof2b-*
+*.test
+*.out
+
+# Copies of server data: real IP addresses, logs and databases. Never commit.
+/testdata/
+*.sqlite3
+fail2ban.log*
+
+# HTML reports made by gof2b report: they hold the bans of a real server.
+# The page template is report.html; only it belongs here.
+/gof2b-report*.html
+*-report.html
+
+# Editors and systems.
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
