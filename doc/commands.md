@@ -1,5 +1,7 @@
 # Команди
 
+**English:** [below](#commands).
+
 Команди друкують результат і завершуються. Вони зручні для скриптів, для `grep` і для швидкої перевірки без відкривання екрана.
 
 ```
@@ -356,3 +358,366 @@ sudo gof2b list --jail sshd --json | jq -r '.[].ip'
 | `3` | лише `doctor`: перевірка знайшла проблеми або попередження |
 
 Помилки й попередження друкуються в stderr, результат — у stdout.
+
+---
+
+# Commands
+
+**Українською:** [вгорі](#).
+
+The commands print their result and exit. They suit scripts, `grep`, and a quick look without opening the screen.
+
+```
+gof2b [tui] [--refresh SECONDS]
+gof2b list  [--last N | --per-jail N] [--jail NAME]
+gof2b find  <ip>
+gof2b unban <ip> [--jail NAME] [--yes]
+gof2b stats
+gof2b report [-o FILE]
+gof2b analyze
+gof2b doctor
+gof2b version
+gof2b license [--libraries]
+gof2b help
+```
+
+Flags may come before or after the address: `gof2b unban 203.0.113.5 --yes` and `gof2b unban --yes 203.0.113.5` are the same.
+
+## list: banned addresses
+
+```bash
+sudo gof2b list                    # every ban in force, the newest on top
+sudo gof2b list --last 20          # the 20 newest across all jails
+sudo gof2b list --per-jail 5       # the 5 newest in each jail
+sudo gof2b list --jail sshd        # the sshd jail only
+sudo gof2b list --jail sshd --last 10
+```
+
+```
+BANNED AT            JAIL         IP            BAN#  EXPIRES
+2026-12-21 15:30:00  sshd         203.0.113.5   2     in 55m00s
+2026-12-21 15:29:00  apache-auth  203.0.113.5   1     in 54m00s
+2026-12-21 12:35:00  sshd         198.51.100.7  1     in 21h00m
+
+showing 3 of 2966 bans in 7 jail(s)
+```
+
+| Flag | Meaning |
+|---|---|
+| `--last N` | only the N newest bans |
+| `--per-jail N` | the N newest of each jail, grouped by jail |
+| `--jail NAME` | only the jail named |
+
+`--last` and `--per-jail` do not go together. The columns are the same as [on the screen](tui.md#bans-tab): `CC` with a country database, `BAN#` (which ban of the address it is) when the fail2ban database keeps it. The last line tells how many bans are shown and how many there are.
+
+## find: everything about an address
+
+```bash
+sudo gof2b find 203.0.113.5
+```
+
+```
+203.0.113.5 is banned in 1 jail(s):
+
+BANNED AT            JAIL       IP           BAN#  EXPIRES
+2026-12-21 00:31:43  modsecure  203.0.113.5  1     in 8h56m
+
+Why modsecure banned it on 2026-12-21 00:31:43 (ban #1, for 1d00h, 3 failures):
+
+  [Sun Dec 20 10:04:34.029551 2026] [security2:error] [client 203.0.113.5:61370] ModSecurity: Access denied with code 403 ...
+  [Sun Dec 20 10:04:38.026557 2026] [security2:error] [client 203.0.113.5:37743] ModSecurity: Access denied with code 403 ...
+
+In the fail2ban log since 2026-12-07 00:42: 4 attempt(s), 1 ban(s), first seen 2026-12-20 10:04:34, last seen 2026-12-21 00:31:42
+
+TIME                 JAIL       EVENT
+2026-12-21 00:31:42  modsecure  BAN
+2026-12-21 00:31:42  modsecure  attempt
+2026-12-21 00:31:42  modsecure  attempt
+2026-12-20 10:04:38  modsecure  attempt
+2026-12-20 10:04:34  modsecure  attempt
+```
+
+The command checks every jail and shows everything known about the address, whether it is banned now or not:
+
+- **where it is banned** — the jail, the time, the ban number (`BAN#`), the time left. If the address lies in a banned subnet, a separate `is inside ... banned subnet(s)` part says so. If it is not banned anywhere, the first line reads `... is not banned in any jail.`;
+- **why** — the `Why <jail> banned it` part: the lines of the service's log that triggered the ban, from the fail2ban database;
+- **what the fail2ban log says** — the number of attempts and bans, when the address was first and last seen, and its events;
+- **neighbours** — how many more addresses of the same `/24` subnet are banned.
+
+Each part is described in detail under [Address details](tui.md#address-details): it looks the same on the screen.
+
+A subnet can be looked up too: `gof2b find 192.0.2.0/24` finds that very entry.
+
+## unban: lifting a ban
+
+```bash
+sudo gof2b unban 203.0.113.5               # show the bans, ask, unban everywhere
+sudo gof2b unban 203.0.113.5 --jail sshd   # only in the sshd jail
+sudo gof2b unban 203.0.113.5 --yes         # without asking, for scripts
+```
+
+First the command prints the same as `find`: the jails the address is banned in, and since when. Then it asks:
+
+```
+Unban 203.0.113.5 from 2 jail(s)? [y/N]
+```
+
+It unbans only on the answer `y` or `yes`. Any other answer, a bare `Enter` included, cancels.
+
+```
+unbanned 203.0.113.5 from sshd
+unbanned 203.0.113.5 from apache-auth
+```
+
+| Flag | Meaning |
+|---|---|
+| `--jail NAME` | unban only in the jail named |
+| `--yes`, `-y` | do not ask for confirmation |
+
+Special cases:
+
+- **The address is not banned anywhere** — the command says `nothing to unban` and exits with status 1.
+- **The address lies in a banned subnet but is not banned itself** — the command changes nothing and suggests unbanning the subnet: `gof2b unban 192.0.2.0/24`.
+- **Working from a copy of the data (`--db`)** — the command shows the bans and refuses: unbanning is possible only on the server.
+
+## stats: statistics
+
+```bash
+sudo gof2b stats
+```
+
+```
+fail2ban bans as of 2026-12-21 15:35:00
+source: 15 log file(s), /var/log/fail2ban.log ...
+
+BANS PER PERIOD
+
+JAIL            1h    2h    6h   24h   48h
+sshd             5    11    24    91   148
+apache-auth      1     2     5    19    46
+TOTAL            6    13    29   110   194
+unique IPs       6    13    29   109   190
+
+BANS PER HOUR, LAST 24 HOURS
+
+Dec 20 23:00  #####                                    44
+Dec 21 00:00  ######################################## 337
+Dec 21 01:00  #####                                    46
+...
+
+REPEATEDLY BANNED IPs, LAST 48H
+
+IP           BANS  LAST BAN             JAILS
+203.0.113.5  3     2026-12-21 15:30:00  apache-auth, sshd
+```
+
+The parts are the same as [on the Stats tab](tui.md#stats-tab).
+
+With a [country database](data.md#countries-geoip), two more parts follow the periods:
+
+```
+BANS BY COUNTRY
+
+COUNTRY            1h  2h   6h  24h   48h  SHARE
+SG  Singapore      13  36  101  498  1061    30%
+HK  Hong Kong       4   9   30  175   368    10%
+...
+5 other countries   5   9   15   15    15    <1%
+unknown            15  28   76  495  1835    51%
+
+BANS BY JAIL AND COUNTRY, LAST 48H
+
+JAIL                    SG   HK   IN  other    ??  TOTAL
+modsecure             1059  367  112     15  1629   3327
+sshd                     2    1    7      1   134    148
+apache-auth              .    .    .      .    39     46
+all jails             1061  368  119     16  1835   3566
+```
+
+`SHARE` is the share of the bans of 48 hours. In the second table a dot means zero, and `??` stands for the addresses the database does not know.
+
+## analyze: analysis
+
+```bash
+sudo gof2b analyze
+```
+
+Attempts by jail, the busiest addresses that are not banned, what bans achieve, repeat offenders, banned addresses by subnet, over the whole fail2ban log at hand. How to read the tables: [Analysis](analysis.md#analysis).
+
+## doctor: setup check-up
+
+```bash
+sudo gof2b doctor
+```
+
+Looks for the usual troubles in the way fail2ban works and advises what to do about them. It exits with status `3` when it finds problems or warnings. Every check is described under [Setup check-up](doctor.md#setup-check-up-doctor).
+
+## version: the version and licence notice
+
+```bash
+gof2b version
+```
+
+```
+gof2b 0.9.0 by Sandy
+Copyright (C) 2026 Sandy
+License GPLv3+: GNU GPL version 3 or later <https://gnu.org/licenses/gpl.html>.
+This is free software: you are free to change and redistribute it.
+There is NO WARRANTY, to the extent permitted by law.
+```
+
+`gof2b --version` does the same. The version also shows in the first line of `gof2b help`, in the help window of the screen (the `?` key) and at the bottom of the HTML report.
+
+## license: the licence
+
+```bash
+gof2b license              # the full text of the GNU GPL version 3
+gof2b license --libraries  # the licences of the libraries built into the program
+```
+
+Both texts are built into the program, so they are at hand even when only the binary was copied to the server. More under [License](license.md#license).
+
+## report: HTML report
+
+```bash
+sudo gof2b report -o f2b.html
+```
+
+Writes the state and the statistics to one HTML file for the browser. Without `-o` the file is named `gof2b-report.html`. In detail: [HTML report](report.md#html-report).
+
+## Common flags
+
+| Flag | Meaning |
+|---|---|
+| `--json` | JSON output instead of tables; for `list`, `find`, `stats`, `analyze`, `doctor` |
+| `-o FILE` | the file of the HTML report; `report` only |
+| `--logs PATHS` | where to read the fail2ban logs: files, folders or patterns, separated by commas |
+| `--client PATH` | the path of `fail2ban-client` when it is not in `PATH` |
+| `--geoip PATH` | a GeoLite2 `.mmdb` database for the countries; `off` for none. By default it is looked for; see [Countries](data.md#countries-geoip) |
+| `--db PATH` | work from a copy of the database, without asking fail2ban |
+| `--now TIME` | take `TIME` as the current moment, as `"2026-12-21 15:35"` or with seconds |
+| `-h`, `--help` | short help |
+
+`--db`, `--logs`, `--now` and `--geoip` are described in detail under [Where the data comes from](data.md#where-the-data-comes-from). The environment variables `GOF2B_DB`, `GOF2B_LOGS`, `GOF2B_NOW` and `GOF2B_GEOIP` set them too; a flag wins over a variable.
+
+## Countries in the output
+
+With a [GeoLite2 database](data.md#countries-geoip), the tables get a `CC` column with the country code right after the IP, and `find` writes the country next to the address:
+
+```
+BANNED AT            JAIL       IP              CC  EXPIRES
+2026-12-21 15:30:00  modsecure  203.0.113.35    SG  in 23h55m
+2026-12-21 15:15:00  sshd       198.51.100.7    -   in 40m00s
+```
+
+```
+203.0.113.35 (SG) is banned in 1 jail(s):
+```
+
+`-` means the database does not know the address. Without a database there is no such column.
+
+## JSON output
+
+Times in JSON are in RFC 3339 format, with the time zone.
+
+`gof2b list --json` gives an array of bans:
+
+```json
+[
+  {
+    "jail": "sshd",
+    "ip": "203.0.113.5",
+    "time": "2026-12-21T15:30:00+02:00",
+    "bantime_sec": 3600
+  }
+]
+```
+
+`bantime_sec` is the length of the ban in seconds; `-1` means a ban without end; when the length is unknown the field is left out. `country` is the country code; it is left out when there is no GeoIP database or it does not know the address. `find --json` has the same `country` field (for the address itself, its bans and its history), and so do the `top_ips` of `stats --json`; `stats --json` also has `geoip`, the name and date of the database. The `bancount` field (which ban of the address it is) appears only when the data comes from the database.
+
+`gof2b find <ip> --json`:
+
+```json
+{
+  "ip": "203.0.113.5",
+  "banned": [ { "jail": "sshd", "ip": "203.0.113.5", "time": "...", "bantime_sec": 3600 } ],
+  "covered_by_subnet": [],
+  "evidence": [
+    {
+      "jail": "sshd", "time": "...", "bantime_sec": 3600, "bancount": 2, "failures": 5,
+      "lines": [ "Dec 21 15:29:58 host sshd[812]: Failed password for root from 203.0.113.5 port 4711 ssh2" ]
+    }
+  ],
+  "history": [ { "jail": "sshd", "ip": "203.0.113.5", "time": "..." } ],
+  "history_since": "2026-12-07T00:42:26+02:00",
+  "events": [ { "kind": "ban", "time": "...", "jail": "sshd", "ip": "203.0.113.5" } ],
+  "attempts": 5,
+  "first_seen": "...",
+  "last_seen": "...",
+  "subnet": "203.0.113.0/24",
+  "neighbours": [ "203.0.113.9" ]
+}
+```
+
+- `evidence` — the reason: for each jail, the last ban from the fail2ban database and the lines of the service's log (`lines`) in full, not cut.
+- `history` — the bans of the address from the log; `events` — everything about it, the newest first. `kind` is `found` (an attempt), `ban`, `unban`, `restore`, `increase` (a longer term) or `already-banned`.
+- `attempts`, `first_seen`, `last_seen` — the summary from the log.
+- `neighbours` — the other banned addresses of `subnet`.
+
+`gof2b stats --json`:
+
+```json
+{
+  "generated": "2026-12-21T15:35:00+02:00",
+  "source": "15 log file(s), /var/log/fail2ban.log ...",
+  "history_start": "2026-12-07T00:42:26+02:00",
+  "periods": ["1h", "2h", "6h", "24h", "48h"],
+  "jails": [ { "jail": "sshd", "bans": { "1h": 5, "2h": 11, "6h": 24, "24h": 91, "48h": 148 } } ],
+  "total": { "1h": 6, "2h": 13, "6h": 29, "24h": 110, "48h": 194 },
+  "unique_ips": { "1h": 6, "2h": 13, "6h": 29, "24h": 109, "48h": 190 },
+  "hourly": [ { "start": "2026-12-19T16:00:00+02:00", "bans": 53, "jails": { "apache-auth": 49, "sshd": 4 } } ],
+  "top_ips": [ { "ip": "203.0.113.5", "bans": 3, "jails": ["apache-auth", "sshd"], "last_ban": "..." } ]
+}
+```
+
+With a country database, `stats --json` also has a `countries` array: every country, from the most bans in 48 hours down:
+
+```json
+"countries": [
+  {
+    "country": "SG",
+    "name": "Singapore",
+    "bans": { "1h": 13, "2h": 36, "6h": 101, "24h": 498, "48h": 1061 },
+    "unique_ips": 1003,
+    "jails": { "modsecure": 1059, "sshd": 2 }
+  }
+]
+```
+
+`country` is empty for the addresses the database does not know; `jails` holds the bans of 48 hours by jail. Without a database the array is not there.
+
+`hourly` holds 48 hours, from the oldest to the current one. `jails` in each hour is the split by jail; an hour without bans has no such field. The chart in the terminal shows the last 24 of them.
+
+Examples for scripts:
+
+```bash
+# how many bans were issued in the last hour
+sudo gof2b stats --json | jq '.total["1h"]'
+
+# the addresses banned more than once in 48 hours
+sudo gof2b stats --json | jq -r '.top_ips[].ip'
+
+# every address banned in the sshd jail, one per line
+sudo gof2b list --jail sshd --json | jq -r '.[].ip'
+```
+
+## Exit codes
+
+| Code | Meaning |
+|---|---|
+| `0` | success |
+| `1` | an error at run time: fail2ban unreachable, no rights, nothing to unban, unban cancelled or failed |
+| `2` | a command line error: an unknown command or flag, a wrong address |
+| `3` | `doctor` only: the check-up found problems or warnings |
+
+Errors and warnings go to stderr, the result to stdout.

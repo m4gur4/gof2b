@@ -1,5 +1,7 @@
 # Інтерактивний екран
 
+**English:** [below](#interactive-screen).
+
 Запускається командою `gof2b` без аргументів або `gof2b tui`:
 
 ```bash
@@ -279,3 +281,289 @@ sudo gof2b --refresh 0      # не оновлювати автоматично
 Деталі адреси, аналіз і перевірка читають увесь лог fail2ban. Прочитаний лог програма тримає в пам'яті одну хвилину, тож кілька пошуків підряд не перечитують його щоразу.
 
 Поки відкрите вікно розбану або довідки, автоматичне оновлення чекає.
+
+---
+
+# Interactive screen
+
+**Українською:** [вгорі](#).
+
+Start it with `gof2b` and no arguments, or with `gof2b tui`:
+
+```bash
+sudo gof2b
+sudo gof2b --refresh 30     # refresh the data every 30 seconds
+sudo gof2b --refresh 0      # do not refresh by itself
+```
+
+Without the flag the data is refreshed once a minute. To refresh at once, press `r`.
+
+## Screen layout
+
+```
+ gof2b  1 Bans  2 Stats  3 Analysis  4 Live  5 Doctor 2!  | 4 bans in 2 jails | updated 15:35:00 | refresh 60s
+┌─────── Jails ──────┐┌──────────────── Banned IPs: 4 | sort: newest first ─────────────────┐
+│ All jails        4 ││ BANNED AT             JAIL         IP            BAN#  EXPIRES      │
+│ apache-auth      2 ││ 2026-12-21 15:30:00   sshd         203.0.113.5   2     in 55m00s    │
+│ empty-jail       0 ││ 2026-12-21 15:29:00   apache-auth  203.0.113.5   1     in 54m00s    │
+│ sshd             2 ││ 2026-12-21 12:35:00   sshd         198.51.100.7  1     in 21h00m    │
+│                    ││ 2026-11-21 15:35:00   apache-auth  192.0.2.0/24  1     permanent    │
+└────────────────────┘└─────────────────────────────────────────────────────────────────────┘
+ Enter details  u unban  f find IP  / filter  s sort  Tab <- -> jails  r reload  ? help  q quit
+```
+
+The top and the bottom line sit on a blue bar, so that they stand apart from the content whatever colours the terminal uses. At the top left, on green, is the name `gof2b`; the active tab is in gold, and so are the keys in the hints.
+
+- **The top line.** Five tabs, the number of bans and of the jails holding them, the time of the last refresh, and the mode: `refresh 60s`, or `offline copy` when the program works from a [copy of the data](data.md#working-with-a-copy-of-the-data). A red `2!` badge next to `Doctor` means the [setup check-up](doctor.md#setup-check-up-doctor) found two problems or warnings.
+- **The bottom line.** The keys for the current window. Messages appear here too: on green for a successful unban, on red for errors. A message goes away at the next key press.
+
+| Tab | Key | What it holds |
+|---|---|---|
+| Bans | `1` | who is banned now |
+| Stats | `2` | bans by period, hour and country |
+| Analysis | `3` | attempts, what bans achieve, repeat offenders, subnets |
+| Live | `4` | bans and attempts as they happen |
+| Doctor | `5` | a check-up of the fail2ban setup |
+
+From any tab, the `f` key opens the [address search](#finding-an-address).
+
+## Bans tab
+
+On the left is the list of jails with the number of banned addresses in each. On the right is the table of bans.
+
+| Column | What it shows |
+|---|---|
+| `BANNED AT` | when the address was banned |
+| `JAIL` | the jail that banned it |
+| `IP` | the address or subnet, such as `192.0.2.0/24` |
+| `CC` | the country code of the address; `-` if the database does not know it. The column is there only when a [GeoLite2 database](data.md#countries-geoip) is found |
+| `BAN#` | which ban of the address in this jail it is; from the third on it is shown in red. The column is there when the fail2ban database keeps the count (fail2ban 0.11 and later) |
+| `EXPIRES` | how long the ban still lasts: `in 5h12m`, `in 2d03h`; `permanent` for a ban without end; `-` if unknown |
+
+An address banned in several jails takes several rows, one per jail.
+
+When there is nothing to show, the table has one grey row that says why: `Nothing is banned.`, `Nothing is banned in <jail>.` or `No bans match the filter.`
+
+The table's title tells how many rows are shown, the sort order and the filter in use: `Banned IPs: 3 of 2966 | sort: newest first | filter: 203.0.113`.
+
+### Choosing a jail
+
+The `↑` `↓` arrows move the panel that is active. At the start the table is active. The active panel has a yellow frame and title and a reversed selection; in the other one the selected row is only underlined.
+
+`←` or `Tab` moves to the jail list. Choose a jail with the arrows, and the table at once shows only its bans. The `All jails` row brings back all of them. `Enter`, `→` or `Tab` again goes back to the table.
+
+### Filter
+
+Press `/` and start typing: the table narrows as you type. It looks for a part of the address or of the jail name, in any case. When countries are shown, the filter also finds a country code, but only a whole one: `sg` shows the addresses from Singapore.
+
+- `Enter` keeps the filter and goes back to the table.
+- `Esc` while typing cancels the filter.
+- `Esc` in the table removes a kept filter.
+
+The filter and the chosen jail work together. The filter looks only among the banned addresses; to learn about any address, use the [search](#finding-an-address).
+
+### Sorting
+
+The `s` key cycles through the orders:
+
+1. `newest first` — the newest bans on top (the order at the start);
+2. `oldest first` — the oldest on top;
+3. `expires soonest` — the bans that end first; those without end last;
+4. `IP` — by address, numerically: `9.0.0.1` before `10.0.0.1`;
+5. `jail` — by jail name, the newest first within a jail;
+6. `country` — by country code, unknown ones last. Only when countries are shown;
+7. `most banned` — by ban number, the most frequent offenders on top. Only when there is a `BAN#` column.
+
+## Finding an address
+
+Press `f` on any tab. A `find IP:` line appears at the bottom: type an address or a subnet and press `Enter`. Any address can be looked up: banned now, banned in the past, or one that only made attempts.
+
+It opens the same window as `Enter` on a row of the table, the [address details](#address-details): where and when it is banned, why, what the log says about it. There, too, the `u` key unbans it.
+
+- `Esc` while typing cancels.
+- If what you typed is not an address, a red `... is not an IP address or subnet` appears at the bottom.
+- `Esc` in the details window goes back to the tab you searched from.
+- `f` in the details window looks up the next address.
+
+## Address details
+
+`Enter` on a row of the table, or a search with `f`, opens everything known about the address:
+
+```
+╔══════════════════════════════════ 203.0.113.5 ═══════════════════════════════════╗
+║ 203.0.113.5 (SG, Singapore) is banned in 1 jail(s):                              ║
+║                                                                                  ║
+║ BANNED AT            JAIL       IP           CC  BAN#  EXPIRES                   ║
+║ 2026-12-21 00:31:43  modsecure  203.0.113.5  SG  2     in 1d08h                  ║
+║                                                                                  ║
+║ Why modsecure banned it on 2026-12-21 00:31:43 (ban #2, for 2d00h, 3 failures):  ║
+║                                                                                  ║
+║   [Sun Dec 20 10:04:34 2026] [security2:error] [client 203.0.113.5:61370] Mod... ║
+║   [Sun Dec 20 10:04:38 2026] [security2:error] [client 203.0.113.5:37743] Mod... ║
+║                                                                                  ║
+║ In the fail2ban log since 2026-12-07 00:42: 4 attempt(s), 1 ban(s),              ║
+║ first seen 2026-12-20 10:04:34, last seen 2026-12-21 00:31:42                    ║
+║                                                                                  ║
+║ TIME                 JAIL       EVENT                                            ║
+║ 2026-12-21 00:31:42  modsecure  BAN                                              ║
+║ 2026-12-21 00:31:42  modsecure  attempt                                          ║
+║ 2026-12-20 10:04:38  modsecure  attempt                                          ║
+║                                                                                  ║
+║ 37 other banned address(es) in 203.0.113.0/24:                                   ║
+║ 203.0.113.2  203.0.113.9  203.0.113.14 ... and 29 more                           ║
+╚══════════════════════════════════════════════════════════════════════════════════╝
+```
+
+The parts from top to bottom:
+
+- **is banned in** — the jails where the address is banned now, with the time of the ban, the ban number and the time left. With a country database, the code and name of the country follow the address. For an address not banned this reads `is not banned in any jail`.
+- **is inside banned subnet(s)** — appears when the address falls within a banned subnet.
+- **Why ... banned it** — the reason: the lines of the service's log that triggered the ban, for each jail. The heading tells which ban it is, for how long, and how many failures were counted. fail2ban keeps these lines in its database; the last ban in each jail is shown, even when it is over. Long lines are cut to 300 characters, and up to 10 lines are shown; `gof2b find <ip> --json` gives them in full.
+- **In the fail2ban log** — a summary and the events of the fail2ban log, the newest on top, up to 30 of them:
+
+  | Event | Meaning |
+  |---|---|
+  | `attempt` | the filter recorded a failure |
+  | `BAN` | the address was banned |
+  | `unban` | the ban ended or was lifted |
+  | `ban extended` | a repeat offender got a longer ban |
+  | `ban restored` | the ban was restored after fail2ban restarted |
+  | `attempt while banned` | a banned address reached the ban threshold again |
+
+  If fail2ban does not log to a file, a list of bans, `Ban history`, stands in for the events.
+- **other banned address(es) in** — how many more addresses of the same `/24` subnet are banned now, with the first eight. Many neighbours mean one operator; see [subnets in the analysis](analysis.md#banned-addresses-by-subnet).
+
+The arrows scroll the text, `←` `→` sideways when the lines are wider than the window. `u` unbans this address. `f` looks up another one. `Esc`, `Backspace` or `q` go back.
+
+## Unbanning
+
+Press `u` on a row of the table or in the details window. The program shows the jails the address is banned in and asks what to do:
+
+```
+╔═════════════════════ Unban ═════════════════════╗
+║                                                 ║
+║  Unban 203.0.113.5? It is banned in 2 jail(s):  ║
+║                                                 ║
+║  JAIL         BANNED AT            EXPIRES      ║
+║  sshd         2026-12-21 15:30:00  in 55m00s    ║
+║  apache-auth  2026-12-21 15:29:00  in 54m00s    ║
+║                                                 ║
+║      Cancel     All 2 jails     Only sshd       ║
+║                                                 ║
+╚═════════════════════════════════════════════════╝
+```
+
+| Button | Action |
+|---|---|
+| `Cancel` | do nothing |
+| `All N jails` | unban it in every jail it is banned in |
+| `Only <jail>` | unban it only in the jail of the row the cursor was on |
+| `Unban` | instead of the two above, when the address is banned in one jail only |
+
+The cursor starts on `Cancel`, so a stray `Enter` unbans nothing. `Tab` or the arrows move between the buttons, `Enter` presses one, `Esc` cancels.
+
+After the unban, the bottom line tells what was done and the data is refreshed.
+
+A subnet is unbanned as an entry of its own: put the cursor on the row of the subnet itself, or look it up with `f`. Unbanning one address does not lift the ban of its subnet.
+
+In `offline copy` mode unbanning is not available: it works only on the server running fail2ban.
+
+## Stats tab
+
+Key `2`. Two panels: the tables on the left, the chart on the right. In a terminal narrower than 120 columns they stand one above the other.
+
+```
+╔════════════ Bans per period ════════════╗┌──────────── Bans per hour ─────────────┐
+║ fail2ban bans as of 2026-12-21 15:35:00 ║│ BANS PER HOUR, LAST 24 HOURS           │
+║ source: 15 log file(s), /var/log/...    ║│                                        │
+║                                         ║│ Dec 20 23:00  █████                 44 │
+║ BANS PER PERIOD                         ║│ Dec 21 00:00  ████████████████████ 337 │
+║                                         ║│ Dec 21 01:00  █████                 46 │
+║ JAIL          1h   2h   6h  24h   48h   ║│ ...                                    │
+║ sshd           5   11   24   91   148   ║│                                        │
+║ apache-auth    1    2    5   19    46   ║│                                        │
+║ TOTAL          6   13   29  110   194   ║│                                        │
+║ unique IPs     6   13   29  109   190   ║│                                        │
+║                                         ║│                                        │
+║ REPEATEDLY BANNED IPs, LAST 48H         ║│                                        │
+║                                         ║│                                        │
+║ IP           BANS  LAST BAN        JAILS║│                                        │
+║ 203.0.113.5  3     2026-12-21 ...  sshd ║│                                        │
+╚═════════════════════════════════════════╝└────────────────────────────────────────┘
+```
+
+- **BANS PER PERIOD** — how many bans were issued in the last hour, 2, 6, 24 and 48 hours: per jail, in all (`TOTAL`), and how many different addresses among them (`unique IPs`). The jails are ordered by their bans in 48 hours.
+- **BANS PER HOUR** — the bans of each of the last 24 hours. The hours follow the clock, so the last row is the current hour, not yet over.
+- **BANS BY COUNTRY** — only with a [country database](data.md#countries-geoip): how many bans the addresses of each country got in the same periods, and their share of all bans in 48 hours. The 15 countries with the most bans are listed, the rest summed up in an `N other countries` row. Addresses the database does not know make the `unknown` row.
+- **BANS BY JAIL AND COUNTRY, LAST 48H** — also only with a country database: which jail banned whom. A row for each jail that banned in 48 hours; the columns are the 8 countries with the most bans, `other` (the other countries), `??` (unknown addresses) and `TOTAL`. A dot means zero.
+- **REPEATEDLY BANNED IPs** — up to ten addresses banned more than once in 48 hours, with the number of bans, the time of the last one and the jails.
+
+The `source` line tells where the history comes from, and the `countries` line which country database is used and how recent it is. The table of repeated bans then has a `CC` column too. If the history is shorter than 48 hours, a red `NOTE: the history only goes back to ...` appears under it: the longer periods are then incomplete. Why this happens and what to do: [Where the data comes from](data.md#ban-history).
+
+`Tab` switches between the panels, the arrows scroll the panel with the cursor. The country tables stand in the left panel, between the periods and the repeated bans; scroll the panel if they do not fit.
+
+The statistics count the bans issued. Bans re-applied after fail2ban restarts, and longer terms given to bans in force, are not counted.
+
+## Analysis tab
+
+Key `3`. Tables over the whole fail2ban log at hand: attempts by jail, the busiest addresses that are not banned, what bans achieve, repeat offenders, subnets. How to read each one: [Analysis](analysis.md#analysis).
+
+The analysis is computed when the tab is first opened; the program then reads the whole log, which takes a second or two for a large one. It is not refreshed by itself afterwards. `r` on this tab computes it again.
+
+The arrows scroll the text.
+
+## Live tab
+
+Key `4`. The events of the fail2ban log as they happen, the newest on top:
+
+```
+ following /var/log/fail2ban.log | attempts shown (a switches)
+
+ 15:34:31  unban                 sshd                  192.0.2.12
+ 15:34:30  attempt               sshd                  192.0.2.11 (CN)
+ 15:34:01  BAN                   sshd                  192.0.2.10 (RU)
+```
+
+- Bans are red, unbans green, fail2ban's errors bold red.
+- `a` hides and shows the attempts (`attempt`): a busy server has many, and the bans get lost among them.
+- When the tab opens, the last events from the end of the log are there at once; after that the program checks the log every second.
+- The last 500 events are kept.
+- The tab survives log rotation: it goes on with the new file.
+
+Following starts when the tab is first opened and lasts as long as the program runs. If fail2ban does not log to a file, the tab says so instead of showing events.
+
+## Doctor tab
+
+Key `5`. The result of the [setup check-up](doctor.md#setup-check-up-doctor): problems, warnings, and advice on what to do about them.
+
+The check-up runs by itself once, when the program starts. If it finds something, the tab's name in the top line becomes `Doctor 2!`. `r` on this tab runs the check-up again, for instance after you have fixed the setup.
+
+## All keys
+
+| Key | Action |
+|---|---|
+| `1` – `5` | the Bans, Stats, Analysis, Live and Doctor tabs |
+| `f` | find an address: its bans, the reason, its history |
+| `↑` `↓` `PgUp` `PgDn` `Home` `End` | move in a table, list or text |
+| `Tab` | jail list ↔ table; on the Stats tab, between the panels |
+| `←` `→` | on the Bans tab: to the jail list, back to the table |
+| `Enter` | details of the selected address; in the jail list, go to its bans |
+| `u` | unban the selected address |
+| `/` | filter the table of bans |
+| `Esc` | remove the filter, close a window, cancel typing |
+| `s` | change the sort order |
+| `a` | on the Live tab: hide or show the attempts |
+| `r` | refresh now; on the Analysis and Doctor tabs, compute again |
+| `?` | help: version, author, licence, all keys. If the window does not fit the terminal, `↑` `↓` scroll it; any other key closes it |
+| `q` | quit; in the details window, go back |
+| `Ctrl+C` | quit from anywhere |
+
+## Data refresh
+
+Every refresh asks fail2ban again about all the jails and reads the logs of the last 48 hours. While it runs, the top line shows `loading ...`, and the screen can be used as usual. The selected row stays selected after the refresh if its ban is still in force.
+
+The Bans and Stats tabs are refreshed by themselves. Live updates itself every second. Analysis and Doctor are computed once, and again only on `r`.
+
+The address details, the analysis and the check-up read the whole fail2ban log. The program keeps a log it has read in memory for one minute, so several searches in a row do not read it again each time.
+
+While the unban or the help window is open, the automatic refresh waits.

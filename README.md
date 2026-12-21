@@ -1,8 +1,8 @@
 # gof2b
 
-Консольна утиліта для [fail2ban](https://github.com/fail2ban/fail2ban): хто й коли забанений, чому, звідки, статистика, аналіз і перевірка налаштувань, розбан — в інтерактивному екрані на зразок goaccess, у командах для скриптів і в HTML-звіті.
+**Українська** · [English](#gof2b-in-english)
 
-*A terminal tool for fail2ban: who is banned, when and why, statistics, analysis and a check-up of the setup, unbanning — in an interactive screen, in commands for scripts, and in an HTML report. The documentation is in Ukrainian; the program speaks English.*
+Консольна утиліта для [fail2ban](https://github.com/fail2ban/fail2ban): хто й коли забанений, чому, звідки, статистика, аналіз і перевірка налаштувань, розбан — в інтерактивному екрані на зразок goaccess, у командах для скриптів і в HTML-звіті.
 
 ```
  gof2b  1 Bans  2 Stats  3 Analysis  4 Live  5 Doctor  | 2512 bans in 7 jails | updated 19:22:42 | refresh 60s
@@ -54,10 +54,65 @@ go install github.com/m4gur4/gof2b@latest
 
 ## Документація
 
-Українською, у теці [doc](doc/README.md): встановлення, екран і клавіші, команди, аналіз, перевірка налаштувань, звіт, джерела даних, вирішення проблем.
+У теці [doc](doc/README.md), українською та англійською: встановлення, екран і клавіші, команди, аналіз, перевірка налаштувань, звіт, джерела даних, вирішення проблем. Програма сама виводить усе англійською.
 
 ## Ліцензія
 
 Автор — Sandy. gof2b — вільна програма: її можна використовувати, змінювати й поширювати на умовах [GNU General Public License версії 3 або пізнішої](LICENSE). Програма постачається без жодних гарантій.
 
 Ліцензії бібліотек, вбудованих у програму, — у [THIRD_PARTY_LICENSES.txt](THIRD_PARTY_LICENSES.txt). Докладніше — [doc/license.md](doc/license.md).
+
+---
+
+# gof2b in English
+
+[Українська](#gof2b) · **English**
+
+A terminal tool for [fail2ban](https://github.com/fail2ban/fail2ban): who is banned and when, why, from where, statistics, analysis and a check-up of the setup, unbanning — in an interactive screen in the manner of goaccess, in commands for scripts, and in an HTML report.
+
+## Features
+
+- **The list of bans** in every jail: the time of the ban, the IP, the country, which ban of the address it is, the time left; filter and sorting.
+- **Everything about an address**: where it is banned, why (the log lines that triggered the ban), what it did according to the fail2ban log, its subnet neighbours; unban it right there.
+- **Statistics** for 1, 2, 6, 24 and 48 hours, by hour, by country and by jail.
+- **Analysis**: attempts, whether bans stop the offenders, repeat offenders, subnets worth banning whole.
+- **Setup check-up** (`gof2b doctor`): the usual fail2ban mistakes and what to do about them.
+- **Live**: bans and attempts as they happen.
+- **An HTML report** in one file, with a chart and tables.
+- Countries from the MaxMind GeoLite2 database, when it is installed.
+
+A single file with no dependencies: copy it to the server and run it.
+
+## Quick start
+
+```bash
+sudo ./gof2b                 # the interactive screen
+sudo ./gof2b find 203.0.113.5
+sudo ./gof2b doctor
+sudo ./gof2b report -o f2b.html
+```
+
+## Building
+
+Go 1.27 or newer is needed. The program is pure Go, so any system builds it for any other:
+
+```bash
+GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o gof2b .
+go test ./...
+```
+
+Or install it straight from the repository:
+
+```bash
+go install github.com/m4gur4/gof2b@latest
+```
+
+## Documentation
+
+In the [doc](doc/README.md#gof2b-user-documentation) folder, in Ukrainian and English: installation, the screen and its keys, the commands, the analysis, the setup check-up, the report, where the data comes from, troubleshooting. The program itself speaks English.
+
+## License
+
+Author: Sandy. gof2b is free software: you can use, change and redistribute it under the terms of the [GNU General Public License, version 3 or later](LICENSE). It comes with no warranty.
+
+The licences of the libraries built into the program are in [THIRD_PARTY_LICENSES.txt](THIRD_PARTY_LICENSES.txt). More in [doc/license.md](doc/license.md#license).

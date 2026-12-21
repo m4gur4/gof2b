@@ -1,5 +1,7 @@
 # Перевірка налаштувань (doctor)
 
+**English:** [below](#setup-check-up-doctor).
+
 `gof2b doctor` шукає типові проблеми в роботі fail2ban: помилки налаштування, через які бани видаються не так, як ви задумали, і ознаки того, що бани не діють. Він нічого не змінює — лише читає й повідомляє.
 
 ```bash
@@ -151,6 +153,175 @@ fail2ban-regex /var/log/apache2/error.log /etc/fail2ban/filter.d/apache-badbots.
 З [копією даних](data.md#робота-з-копією-даних) перевірка теж працює, але список файлів jail-ів береться з бази fail2ban, а лічильники спрацювань невідомі. Перевірки, що читають лог, працюють повністю.
 
 ## JSON
+
+```json
+[
+  {
+    "level": "PROBLEM",
+    "title": "Jails read rotated copies of their logs",
+    "detail": [ "modsecure: 14 of its 28 log files are rotated copies, e.g. /var/log/apache2/old/site_error.log.1" ],
+    "fix": "Leave only the current logs in the logpath of these jails, then reload each: fail2ban-client reload <jail>."
+  }
+]
+```
+
+---
+
+# Setup check-up (doctor)
+
+**Українською:** [вгорі](#).
+
+`gof2b doctor` looks for the usual troubles in the way fail2ban works: setup mistakes that make bans come out other than you meant, and signs that bans do not work. It changes nothing; it only reads and reports.
+
+```bash
+sudo gof2b doctor          # in the terminal
+sudo gof2b doctor --json   # for scripts
+```
+
+- on the interactive screen, the **5 Doctor** tab; the check-up runs by itself at the start, and if it finds something, the tab is named `Doctor 2!`, the number being the count of problems and warnings;
+- in the [HTML report](report.md#html-report), the `Check-up` part, with a yellow strip at the top of the page when there are problems.
+
+## Reading the result
+
+```
+fail2ban check-up as of 2026-12-21 15:35:00: 2 problem(s), 1 warning(s)
+
+PROBLEM  Jails read rotated copies of their logs
+         modsecure: 14 of its 28 log files are rotated copies, e.g. /var/log/apache2/old/site_error.log.1
+         What to do: Leave only the current logs in the logpath of these jails, then reload each: fail2ban-client reload <jail>.
+
+OK       No errors in the fail2ban log
+```
+
+Each check gives one finding: a level, a title, the details, and a `What to do` line of advice. The findings are sorted, the most serious first.
+
+| Level | Meaning |
+|---|---|
+| `PROBLEM` | fail2ban does something other than you want; worth fixing |
+| `WARNING` | suspicious; worth a look |
+| `INFO` | good to know, needs no action |
+| `OK` | checked, all is well |
+
+## Exit status
+
+| Status | Meaning |
+|---|---|
+| `0` | no problems or warnings |
+| `3` | at least one problem or warning found |
+| `1` | the check-up could not run |
+
+So the check-up can run from cron or a monitoring system:
+
+```bash
+gof2b doctor > /dev/null || echo "fail2ban needs attention" | mail -s "gof2b doctor" admin@example.com
+```
+
+## What is checked
+
+### Jails read rotated copies of their logs
+
+`PROBLEM  Jails read rotated copies of their logs`
+
+A jail's file list holds rotated copies: `error.log.1`, `error.log.2.gz`, `error.log-20261220`.
+
+Why it is bad. When logrotate renames `error.log` to `error.log.1`, the jail sees a file with new content and reads it from the start: a whole day of old lines. fail2ban takes them as fresh. As a result:
+
+- every failure counts twice, once live and once at rotation, so `maxretry` is in effect half of what is set;
+- bans come hours late;
+- with `bantime.increment` on, the count of repeat offences grows, and terms get longer with no new offence.
+
+What to do. Leave only the current logs in the `logpath` of these jails and reload each:
+
+```bash
+sudo fail2ban-client reload modsecure
+```
+
+`sudo fail2ban-client status <jail>` shows a jail's file list.
+
+### Bursts of old log lines after rotation
+
+`PROBLEM` or `WARNING  Bursts of old log lines right after log rotation`
+
+The same fault as seen in the fail2ban log: right after rotation a jail records hundreds or thousands of attempts within seconds. The finding tells on how many days it happened, how many lines were read again, and what share of the jail's bans was issued in those minutes:
+
+```
+modsecure: on 15 day(s), 86435 old log lines read again, 5720 of the jail's 17231 bans (33%) issued in those minutes
+```
+
+Each line ends with the date of the last burst: `the last on 2026-12-21 00:31`.
+
+The bursts are recorded in the fail2ban log and stay there until that log is rotated away, even after the cause is gone. So the check-up tells three states apart:
+
+| What you see | Meaning |
+|---|---|
+| `PROBLEM`, advice `The cause is the finding above` | a jail still reads rotated copies; the trouble goes on. A single burst gives `WARNING` |
+| `WARNING`, advice `No jail has a rotated log in its file list now...` | no rotated copies are in the file lists any more, but no rotation has happened since the last burst. If you have just fixed the `logpath`, this is the past: the next rotation without a burst will confirm it. If nothing was changed, look for what rewrites the service's logs at rotation |
+| `INFO  Bursts of old log lines after log rotation have stopped` | at least one rotation has passed without a burst since the last one: `none at the 3 rotation(s) since`. Nothing to do |
+
+The finding goes away for good when the fail2ban log files that recorded the bursts are rotated off the disk.
+
+### Log entries with odd times
+
+`WARNING  fail2ban met log entries dated far from the current time`
+
+fail2ban itself warns in its log that it met a line dated far from the current time and decided to treat it as fresh. For each jail you see the number of warnings and how old the lines were.
+
+The usual causes:
+
+- the jail reads rotated logs again (two checks above): the lines are a day old;
+- the service writes its log in another time zone than the server: the difference is a whole number of hours;
+- the service writes its log late: a difference of minutes.
+
+### Errors in the fail2ban log
+
+`PROBLEM` or `WARNING  fail2ban logged N error(s)`
+
+The last errors are shown. `Failed to execute ban` means the firewall command failed and the address is not blocked; that is a `PROBLEM`. Other errors are a `WARNING`.
+
+### Banned addresses keep failing
+
+`WARNING  Banned addresses keep producing failures`
+
+An address already banned reached the ban threshold again (the `already banned` lines of the fail2ban log). When a jail has twenty or more such cases, the ban seems not to block:
+
+- the ban action closes the wrong port or chain;
+- the service sits behind a proxy or CDN, and the firewall sees the proxy's address, not the offender's.
+
+Cases that fall within the bursts after rotation are not counted.
+
+### Jails without a single failure
+
+`INFO  N jail(s) saw no failures at all`
+
+The jail has never recorded a failure. Either there are no such attacks, or the filter does not match the log format. To test the filter:
+
+```bash
+fail2ban-regex /var/log/apache2/error.log /etc/fail2ban/filter.d/apache-badbots.conf
+```
+
+### The database forgets bans before they end
+
+`INFO  The fail2ban database keeps bans for less time than the longest ban lasts`
+
+`dbpurgeage` is shorter than the longest ban in force. gof2b is not affected, as it takes the history from the logs. How to raise it: [The database: the fallback](data.md#the-database-the-fallback).
+
+### The fail2ban log
+
+- `OK  The fail2ban log is readable` — how many files, and how far back the history goes.
+- `WARNING  No fail2ban log to read` — fail2ban does not log to a file. gof2b then knows only the bans in the database: no attempts, unbans or warnings.
+- `WARNING  Some rotated fail2ban logs cannot be read` — the rotated logs are compressed with something other than gzip; the history is shorter.
+
+### An old country database
+
+`INFO  The GeoIP database is old`
+
+The GeoLite2 database is more than 45 days old. Addresses move between countries and owners, so update it: `sudo geoipupdate`.
+
+## Working with a copy of the data
+
+The check-up works with a [copy of the data](data.md#working-with-a-copy-of-the-data) too, but the jails' file lists then come from the fail2ban database, and their failure counters are unknown. The checks that read the log work in full.
+
+## JSON output
 
 ```json
 [

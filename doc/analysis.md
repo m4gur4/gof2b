@@ -1,5 +1,7 @@
 # Аналіз
 
+**English:** [below](#analysis).
+
 Аналіз відповідає на питання, на які проста статистика банів не відповідає: скільки було спроб, чи зупиняють бани порушників, хто повертається знову й знову, і чи не варто банити цілі підмережі.
 
 Де його подивитися:
@@ -141,3 +143,151 @@ sudo fail2ban-client set modsecure banip 203.0.113.0/24
 ```
 
 Клітинки — рядки в тому вигляді, як їх видно в терміналі. Коли таблиця порожня, `rows` дорівнює `null`, а поле `empty` пояснює чому.
+
+---
+
+# Analysis
+
+**Українською:** [вгорі](#).
+
+The analysis answers what plain ban statistics cannot: how many attempts there were, whether bans stop the offenders, who comes back again and again, and whether whole subnets are worth banning.
+
+Where to see it:
+
+```bash
+sudo gof2b analyze          # in the terminal
+sudo gof2b analyze --json   # for scripts
+```
+
+- on the interactive screen, the **3 Analysis** tab;
+- in the [HTML report](report.md#html-report), the parts after the check-up.
+
+The analysis reads the whole fail2ban log kept on the server, not only the last 48 hours. The first line tells from when:
+
+```
+fail2ban analysis as of 2026-12-21 15:35:00
+log analysed since 2026-12-07 00:42:38 (14d14h)
+```
+
+If fail2ban does not log to a file, only the last two parts are there, repeat offenders and subnets: the list of bans in force is enough for them.
+
+## The note about lines read again
+
+```
+NOTE: 96514 attempts logged right after log rotation are left out: old lines read again, see gof2b doctor
+```
+
+When a jail also watches the rotated copies of its logs, it reads yesterday's log again at rotation, and fail2ban records thousands of "attempts" within seconds. They are not new attempts, so the analysis leaves them out and says how many. The trouble itself is described by the [setup check-up](doctor.md#jails-read-rotated-copies-of-their-logs).
+
+The bans issued in those minutes stay in the counts: fail2ban did issue them.
+
+## Attempts by jail
+
+```
+JAIL          1h   24h    48h  TOTAL  ADDRESSES   BANS  ATTEMPTS PER BAN
+modsecure    680  9722  18348  89538      61476  17231               5.2
+sshd          17   346    571   4321       1061   1055               4.1
+```
+
+An attempt is one hit of a jail's filter: one line of the service's log that the filter took for a failure.
+
+| Column | Meaning |
+|---|---|
+| `1h`, `24h`, `48h` | attempts in the last hour, day, two days |
+| `TOTAL` | attempts in the whole log analysed |
+| `ADDRESSES` | how many different addresses made attempts |
+| `BANS` | bans in the whole log |
+| `ATTEMPTS PER BAN` | attempts per ban, on average |
+
+An `ATTEMPTS PER BAN` close to `maxretry` means that nearly everyone who starts reaches a ban. A much larger value means most addresses make one or two attempts and vanish before the threshold.
+
+## Most attempts, not banned
+
+The ten addresses with the most attempts in the last day that are not banned in that jail now: those keeping just under the threshold, or whose ban is over.
+
+If the same addresses with many attempts keep showing here, the jail's `maxretry` is too high or its `findtime` window too short.
+
+## What bans achieve
+
+```
+JAIL         BANS  KEPT TRYING   CAME BACK  NOT SEEN AGAIN
+modsecure   17231      3 (<1%)  5269 (31%)     11959 (69%)
+sshd         1055       0 (0%)   155 (15%)       900 (85%)
+all jails   19002      9 (<1%)  5518 (29%)     13475 (71%)
+```
+
+For every ban in the log, gof2b looks at what the address did next and puts the ban into one of three groups.
+
+| Group | What happened | What it means |
+|---|---|---|
+| `KEPT TRYING` | the address's attempts went on being logged more than a minute into the ban | the ban does not block. Check the ban action: the port, the firewall chain; if the service sits behind a proxy or CDN, the firewall sees the proxy's address, not the offender's |
+| `CAME BACK` | the ban ended and the address showed up again | a persistent offender. Longer bans for such ones help (`bantime.increment`) |
+| `NOT SEEN AGAIN` | nothing from the address after the ban | either the ban worked, or the address was a one-off that would not have come back anyway |
+
+The first minute after a ban is not counted: requests already on their way still reach the log.
+
+A large share of `NOT SEEN AGAIN` together with a small `ATTEMPTS PER BAN` is a sign that the jail bans one-off addresses, such as a rotating proxy pool. The bans then achieve nothing, while the firewall table grows.
+
+Recent bans naturally fall into `NOT SEEN AGAIN`: the address has not had time to come back.
+
+## Bans in force by number of bans
+
+```
+TIMES BANNED   BANS IN FORCE  SHARE
+1 (first ban)            840    28%
+2                        761    26%
+3                        591    20%
+4                        266     9%
+5 or more                508    17%
+```
+
+How many times fail2ban has banned each address that is banned now. Many addresses with 3 bans or more mean the same offenders keep coming back.
+
+The number comes from the fail2ban database. The `unknown` row holds the addresses for which the database did not keep it.
+
+## Most often banned
+
+The ten bans in force with the highest number: the address, the jail, which ban it is, when it was issued, its length and when it ends. With `bantime.increment` on, the length grows with each ban, so the longest terms show here.
+
+## Banned addresses by subnet
+
+```
+SUBNET            BANNED  OF 256  JAILS
+203.0.113.0/24        75     29%  modsecure
+198.51.100.0/24       72     28%  modsecure
+```
+
+The `/24` subnets with at least four banned addresses: how many, their share of 256, and in which jails. The 15 largest are shown; the note above the table tells how many such subnets there are in all.
+
+Many banned addresses in one subnet usually mean one operator: a cloud, a hosting company or a proxy pool. Instead of dozens of separate bans, such a subnet can be banned as one entry:
+
+```bash
+sudo fail2ban-client set modsecure banip 203.0.113.0/24
+```
+
+If the subnet is already banned as a whole in some jail, the `JAILS` column says so: `whole subnet banned in ip-blacklist`.
+
+Only IPv4 addresses are counted.
+
+## JSON output
+
+`gof2b analyze --json` returns the same tables:
+
+```json
+{
+  "generated": "2026-12-21T15:35:00+02:00",
+  "since": "2026-12-07T00:42:38+02:00",
+  "has_log": true,
+  "reread_attempts": 96514,
+  "tables": [
+    {
+      "title": "Attempts by jail",
+      "note": "An attempt is one failure a jail's filter found in its log. TOTAL covers the whole log.",
+      "columns": [ { "name": "JAIL" }, { "name": "1h", "numeric": true } ],
+      "rows": [ ["modsecure", "680", "9722", "18348", "89538", "61476", "17231", "5.2"] ]
+    }
+  ]
+}
+```
+
+The cells are strings, as they look in the terminal. When a table is empty, `rows` is `null` and the `empty` field tells why.
