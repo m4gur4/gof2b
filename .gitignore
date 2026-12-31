@@ -20,3 +20,6 @@ fail2ban.log*
 .idea/
 .DS_Store
 Thumbs.db
+
+# Personal server notes, not part of the project.
+/geoblock-instruction.md
