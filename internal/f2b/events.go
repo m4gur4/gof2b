@@ -144,6 +144,18 @@ type Evidence struct {
 type JailInfo struct {
 	Name  string   `json:"name"`
 	Files []string `json:"files"` // the logs, or journal matches, the jail reads
+	// BanTime is how long the jail bans, in seconds: -1 is for ever, 0 unknown.
+	BanTime int64 `json:"bantime_sec,omitempty"`
+	// Ignore is the jail's ignoreip: addresses, subnets and host names fail2ban
+	// never bans. IgnoreSelf means the server's own addresses too. Both are
+	// unknown, nil and false, when only a copy of the database is at hand.
+	Ignore     []string `json:"ignoreip,omitempty"`
+	IgnoreSelf bool     `json:"ignoreself,omitempty"`
+	// IgnoreWhere tells, for each entry of Ignore, where the jail files set it:
+	// "/etc/fail2ban/jail.local, line 12, [DEFAULT]". IgnoreSelfWhere does the
+	// same for ignoreself. Both are empty when the files cannot be read.
+	IgnoreWhere     map[string]string `json:"-"`
+	IgnoreSelfWhere string            `json:"-"`
 	// Counters are false when only a copy of the database is at hand.
 	Counters        bool `json:"-"`
 	CurrentlyFailed int  `json:"currently_failed"`

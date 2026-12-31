@@ -8,9 +8,11 @@ package geo
 import (
 	"errors"
 	"fmt"
+	"math"
 	"net/netip"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -118,6 +120,77 @@ func (d *DB) Name(code string) string {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	return d.names[code]
+}
+
+// Share is the part of a range of addresses that belongs to one country.
+type Share struct {
+	Code     string  `json:"country"` // "" for the part the database does not know
+	Name     string  `json:"name,omitempty"`
+	Fraction float64 `json:"fraction"` // of the range, 0..1
+}
+
+// Breakdown tells which countries the addresses of a prefix belong to, the
+// largest share first. A prefix inside one network of the database gets that
+// network's country whole.
+func (d *DB) Breakdown(p netip.Prefix) []Share {
+	p = p.Masked()
+	if p.Addr().Is4In6() {
+		p = netip.PrefixFrom(p.Addr().Unmap(), p.Bits()-96)
+	}
+	by := map[string]float64{}
+	names := map[string]string{}
+	for res := range d.r.NetworksWithin(p) {
+		if res.Err() != nil {
+			continue
+		}
+		var rec record
+		if res.Decode(&rec) != nil {
+			continue
+		}
+		c := rec.Country
+		if c.ISOCode == "" {
+			c = rec.RegisteredCountry
+		}
+		// A network as large as the prefix or larger covers it whole.
+		frac := 1.0
+		if n := res.Prefix(); n.Bits() > p.Bits() {
+			frac = math.Ldexp(1, p.Bits()-n.Bits())
+		}
+		by[c.ISOCode] += frac
+		if name := c.Names["en"]; name != "" {
+			names[c.ISOCode] = name
+		}
+	}
+	known := 0.0
+	for code, f := range by {
+		if code != "" {
+			known += f
+		}
+	}
+	if rest := 1 - known; rest > 1e-9 {
+		by[""] = rest // networks without data, and records without a country
+	} else {
+		delete(by, "")
+	}
+	out := make([]Share, 0, len(by))
+	d.mu.Lock()
+	for code, f := range by {
+		if names[code] != "" {
+			d.names[code] = names[code]
+		}
+		out = append(out, Share{Code: code, Name: names[code], Fraction: math.Min(f, 1)})
+	}
+	d.mu.Unlock()
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].Fraction != out[j].Fraction {
+			return out[i].Fraction > out[j].Fraction
+		}
+		if (out[i].Code == "") != (out[j].Code == "") {
+			return out[j].Code == "" // the unknown part after the countries
+		}
+		return out[i].Code < out[j].Code
+	})
+	return out
 }
 
 func (d *DB) lookup(ip string) country {

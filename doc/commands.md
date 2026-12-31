@@ -9,6 +9,7 @@ gof2b [tui] [--refresh SECONDS]
 gof2b list  [--last N | --per-jail N] [--jail NAME]
 gof2b find  <ip>
 gof2b unban <ip> [--jail NAME] [--yes]
+gof2b ban   <ip|subnet|range> [--jail NAME] [--yes]
 gof2b stats
 gof2b report [-o FILE]
 gof2b analyze
@@ -81,7 +82,7 @@ TIME                 JAIL       EVENT
 - **що в лозі fail2ban** — кількість спроб і банів, коли адресу бачили вперше й востаннє, і стрічка подій;
 - **сусіди** — скільки ще адрес тієї ж підмережі `/24` забанено.
 
-Докладний опис кожного блоку — в розділі [Деталі адреси](tui.md#деталі-адреси): на екрані вони виглядають так само.
+Докладний опис кожного блоку — в розділі [Деталі адреси](tui.md#деталі-адреси): на екрані вони виглядають так само. Рядки логу команда друкує без перенесення, не довші за 1000 символів: переносить їх уже сам термінал.
 
 Можна шукати й підмережу: `gof2b find 192.0.2.0/24` знайде саме цей запис.
 
@@ -117,6 +118,39 @@ unbanned 203.0.113.5 from apache-auth
 - **Адреса входить у забанену підмережу, але сама не забанена** — команда нічого не змінює й підказує розбанити підмережу: `gof2b unban 192.0.2.0/24`.
 - **Робота з копією даних (`--db`)** — команда показує бани й відмовляє: розбан можливий лише на сервері.
 
+## ban — бан адреси чи діапазону
+
+```bash
+sudo gof2b ban 203.0.113.7                       # показати, спитати jail, спитати ще раз
+sudo gof2b ban 203.0.113.0/24 --jail sshd        # jail указано, спитає лише підтвердження
+sudo gof2b ban 203.0.113.10-203.0.113.40 --jail sshd --yes   # без запитань, для скриптів
+```
+
+Спершу команда друкує все, що відомо про ціль: скільки в ній адрес, якої вона країни (для діапазону — частки країн), чи вже забанена, що про неї є в лозі fail2ban, і попередження. Потім, якщо jail не вказано, пропонує вибрати:
+
+```
+203.0.113.0/24: 256 addresses
+Countries: CN China 50%, RU Russia 25%, unknown 25%
+Not seen in the fail2ban log.
+
+Ban it in which jail?
+   1  blacklist              bans for ever, 19 banned now
+   2  sshd                   bans for 1d00h, 183 banned now
+Jail number (1-2), or Enter to cancel: 2
+Ban 203.0.113.0/24 in sshd for 1d00h? [y/N] y
+banned 203.0.113.0/24 in sshd
+```
+
+Банить лише після відповіді `y` або `yes`; будь-яка інша відповідь, зокрема порожній `Enter`, скасовує.
+
+| Прапорець | Значення |
+|---|---|
+| `--jail NAME` | у який jail банити; без нього команда спитає |
+| `--yes`, `-y` | не питати підтвердження; потребує `--jail` |
+
+Що можна ввести, що програма відмовиться банити і про що попередить — так само, як на екрані: див. [Бан адреси чи діапазону](tui.md#бан-адреси-чи-діапазону). Як і на екрані, програма не банить винятків fail2ban (`ignoreip`, `ignoreself`): якщо ціль є винятком хоча б одного jail-а, команда відмовляє й показує, де саме цей виняток задано. Якщо ціль відмовлено банити, команда нічого не змінює й завершується з кодом 1.
+
+Без `--jail` команда питає jail у терміналі; у скрипті, де вводу немає, jail треба вказати.
 ## stats — статистика
 
 ```bash
@@ -353,7 +387,7 @@ sudo gof2b list --jail sshd --json | jq -r '.[].ip'
 | Код | Значення |
 |---|---|
 | `0` | успіх |
-| `1` | помилка під час роботи: fail2ban недоступний, немає прав, нічого розбанювати, розбан скасовано або не вдався |
+| `1` | помилка під час роботи: fail2ban недоступний, немає прав, нічого розбанювати, розбан чи бан скасовано, відмовлено або не вдався |
 | `2` | помилка в командному рядку: невідома команда чи прапорець, хибна адреса |
 | `3` | лише `doctor`: перевірка знайшла проблеми або попередження |
 
@@ -372,6 +406,7 @@ gof2b [tui] [--refresh SECONDS]
 gof2b list  [--last N | --per-jail N] [--jail NAME]
 gof2b find  <ip>
 gof2b unban <ip> [--jail NAME] [--yes]
+gof2b ban   <ip|subnet|range> [--jail NAME] [--yes]
 gof2b stats
 gof2b report [-o FILE]
 gof2b analyze
@@ -444,7 +479,7 @@ The command checks every jail and shows everything known about the address, whet
 - **what the fail2ban log says** — the number of attempts and bans, when the address was first and last seen, and its events;
 - **neighbours** — how many more addresses of the same `/24` subnet are banned.
 
-Each part is described in detail under [Address details](tui.md#address-details): it looks the same on the screen.
+Each part is described in detail under [Address details](tui.md#address-details): it looks the same on the screen. The command prints the log lines unwrapped, up to 1000 characters each: the terminal wraps them itself.
 
 A subnet can be looked up too: `gof2b find 192.0.2.0/24` finds that very entry.
 
@@ -480,6 +515,39 @@ Special cases:
 - **The address lies in a banned subnet but is not banned itself** — the command changes nothing and suggests unbanning the subnet: `gof2b unban 192.0.2.0/24`.
 - **Working from a copy of the data (`--db`)** — the command shows the bans and refuses: unbanning is possible only on the server.
 
+## ban: banning an address or a range
+
+```bash
+sudo gof2b ban 203.0.113.7                       # show, ask the jail, ask once more
+sudo gof2b ban 203.0.113.0/24 --jail sshd        # the jail given: asks only to confirm
+sudo gof2b ban 203.0.113.10-203.0.113.40 --jail sshd --yes   # no questions, for scripts
+```
+
+First the command prints everything known about the target: how many addresses it holds, its country (the countries' shares for a range), whether it is banned already, what the fail2ban log has about it, and the warnings. Then, when no jail is given, it asks you to choose:
+
+```
+203.0.113.0/24: 256 addresses
+Countries: CN China 50%, RU Russia 25%, unknown 25%
+Not seen in the fail2ban log.
+
+Ban it in which jail?
+   1  blacklist              bans for ever, 19 banned now
+   2  sshd                   bans for 1d00h, 183 banned now
+Jail number (1-2), or Enter to cancel: 2
+Ban 203.0.113.0/24 in sshd for 1d00h? [y/N] y
+banned 203.0.113.0/24 in sshd
+```
+
+It bans only on the answer `y` or `yes`; any other answer, a bare `Enter` included, cancels.
+
+| Flag | Meaning |
+|---|---|
+| `--jail NAME` | the jail to ban in; without it the command asks |
+| `--yes`, `-y` | do not ask for confirmation; needs `--jail` |
+
+What you can type, what the program refuses to ban and what it warns about is the same as on the screen: see [Banning an address or a range](tui.md#banning-an-address-or-a-range). As on the screen, the program does not ban the exceptions of fail2ban (`ignoreip`, `ignoreself`): when the target is an exception of even one jail, the command refuses and shows where exactly that exception is set. When it refuses a target, the command changes nothing and exits with status 1.
+
+Without `--jail` the command asks for the jail in the terminal; in a script, with no input, give the jail.
 ## stats: statistics
 
 ```bash
@@ -716,7 +784,7 @@ sudo gof2b list --jail sshd --json | jq -r '.[].ip'
 | Code | Meaning |
 |---|---|
 | `0` | success |
-| `1` | an error at run time: fail2ban unreachable, no rights, nothing to unban, unban cancelled or failed |
+| `1` | an error at run time: fail2ban unreachable, no rights, nothing to unban, an unban or ban cancelled, refused or failed |
 | `2` | a command line error: an unknown command or flag, a wrong address |
 | `3` | `doctor` only: the check-up found problems or warnings |
 

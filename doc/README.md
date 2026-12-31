@@ -17,6 +17,7 @@ sudo ./gof2b              # інтерактивний екран
 sudo ./gof2b list --last 20
 sudo ./gof2b find 203.0.113.5
 sudo ./gof2b unban 203.0.113.5
+sudo ./gof2b ban 203.0.113.0/24  # країна, вибір jail-а, підтвердження
 sudo ./gof2b stats
 sudo ./gof2b report -o f2b.html   # HTML-звіт одним файлом
 sudo ./gof2b analyze              # спроби, користь від банів, рецидивісти
@@ -33,6 +34,7 @@ sudo ./gof2b doctor               # перевірка налаштувань fa
 | Останні N банів загалом або в кожному jail-і | сортування та вибір jail-а | `gof2b list --last N`, `--per-jail N` |
 | У яких jail-ах забанена адреса й коли | **Enter** на рядку | `gof2b find <ip>` |
 | Розбан з попереднім показом усіх jail-ів | клавіша **u** | `gof2b unban <ip>` |
+| Бан адреси, підмережі чи діапазону: країна, вибір jail-а, підтвердження | клавіша **b** | `gof2b ban <ip>` |
 | Бани за 1, 2, 6, 24 і 48 годин, графік за годинами | вкладка **Stats** | `gof2b stats` |
 | Звіт для браузера: графік за 48 годин, таблиці, повний список банів | — | `gof2b report` |
 | Код країни біля кожної адреси, якщо встановлено GeoLite2 | стовпець **CC** | стовпець `CC` у виводі |
@@ -45,8 +47,8 @@ sudo ./gof2b doctor               # перевірка налаштувань fa
 ## Розділи
 
 - [Встановлення та запуск](install.md) — вимоги, копіювання на сервер, збірка з коду.
-- [Інтерактивний екран](tui.md) — вкладки, клавіші, фільтр, розбан.
-- [Команди](commands.md) — `list`, `find`, `unban`, `stats`, прапорці, JSON, коди завершення.
+- [Інтерактивний екран](tui.md) — вкладки, клавіші, фільтр, бан і розбан.
+- [Команди](commands.md) — `list`, `find`, `ban`, `unban`, `stats`, прапорці, JSON, коди завершення.
 - [Аналіз](analysis.md) — як читати таблиці спроб, користі від банів, рецидивістів і підмереж.
 - [Перевірка налаштувань](doctor.md) — що перевіряє `gof2b doctor` і що робити зі знахідками.
 - [HTML-звіт](report.md) — що в ньому, створення за розкладом, кому його можна показувати.
@@ -79,6 +81,7 @@ sudo ./gof2b              # the interactive screen
 sudo ./gof2b list --last 20
 sudo ./gof2b find 203.0.113.5
 sudo ./gof2b unban 203.0.113.5
+sudo ./gof2b ban 203.0.113.0/24  # its country, a choice of jail, a confirmation
 sudo ./gof2b stats
 sudo ./gof2b report -o f2b.html   # an HTML report in one file
 sudo ./gof2b analyze              # attempts, what bans achieve, repeat offenders
@@ -95,6 +98,7 @@ sudo ./gof2b doctor               # a check-up of the fail2ban setup
 | The last N bans overall or in each jail | sorting and the jail list | `gof2b list --last N`, `--per-jail N` |
 | In which jails an address is banned, and when | **Enter** on a row | `gof2b find <ip>` |
 | Unbanning, after showing every jail the address is banned in | **u** key | `gof2b unban <ip>` |
+| Banning an address, a subnet or a range: its country, a choice of jail, a confirmation | **b** key | `gof2b ban <ip>` |
 | Bans in the last 1, 2, 6, 24 and 48 hours, a chart by hour | **Stats** tab | `gof2b stats` |
 | A report for the browser: a 48-hour chart, tables, every ban | — | `gof2b report` |
 | The country code of every address, when GeoLite2 is installed | **CC** column | `CC` column in the output |
@@ -107,8 +111,8 @@ sudo ./gof2b doctor               # a check-up of the fail2ban setup
 ## Contents
 
 - [Installation and running](install.md#installation-and-running) — requirements, copying to the server, building from source.
-- [The interactive screen](tui.md#interactive-screen) — tabs, keys, filter, unbanning.
-- [Commands](commands.md#commands) — `list`, `find`, `unban`, `stats`, flags, JSON, exit codes.
+- [The interactive screen](tui.md#interactive-screen) — tabs, keys, filter, banning and unbanning.
+- [Commands](commands.md#commands) — `list`, `find`, `ban`, `unban`, `stats`, flags, JSON, exit codes.
 - [Analysis](analysis.md#analysis) — how to read the tables of attempts, ban effectiveness, repeat offenders and subnets.
 - [Setup check-up](doctor.md#setup-check-up-doctor) — what `gof2b doctor` checks and what to do about its findings.
 - [HTML report](report.md#html-report) — what is in it, making it on a schedule, who may see it.

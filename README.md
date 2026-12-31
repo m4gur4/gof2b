@@ -18,7 +18,8 @@
 ## Можливості
 
 - **Список банів** по всіх jail-ах: час бану, IP, країна, котрий це бан адреси, скільки лишилось; фільтр і сортування.
-- **Усе про адресу**: де забанена, чому (рядки логу, через які спрацював бан), що робила за логом fail2ban, сусіди по підмережі; розбан тут же.
+- **Усе про адресу**: де забанена, чому (рядки логу, через які спрацював бан), що робила за логом fail2ban, сусіди по підмережі; бан і розбан тут же.
+- **Бан** адреси, підмережі чи діапазону: спершу видно, яким країнам вони належать, потім вибір jail-а й підтвердження. Винятків fail2ban (`ignoreip`), localhost і пів інтернету забанити не дасть, а про власну SSH-сесію попередить.
 - **Статистика** за 1, 2, 6, 24 і 48 годин, за годинами, за країнами і в розрізі jail-ів.
 - **Аналіз**: спроби, чи зупиняють бани порушників, рецидивісти, підмережі, які варто банити цілком.
 - **Перевірка налаштувань** (`gof2b doctor`): типові помилки fail2ban і що з ними робити.
@@ -73,7 +74,8 @@ A terminal tool for [fail2ban](https://github.com/fail2ban/fail2ban): who is ban
 ## Features
 
 - **The list of bans** in every jail: the time of the ban, the IP, the country, which ban of the address it is, the time left; filter and sorting.
-- **Everything about an address**: where it is banned, why (the log lines that triggered the ban), what it did according to the fail2ban log, its subnet neighbours; unban it right there.
+- **Everything about an address**: where it is banned, why (the log lines that triggered the ban), what it did according to the fail2ban log, its subnet neighbours; ban or unban it right there.
+- **Banning** an address, a subnet or a range: first you see which countries it belongs to, then you choose the jail and confirm. It will not ban the exceptions of fail2ban (`ignoreip`), localhost or half the internet, and warns about your own SSH session.
 - **Statistics** for 1, 2, 6, 24 and 48 hours, by hour, by country and by jail.
 - **Analysis**: attempts, whether bans stop the offenders, repeat offenders, subnets worth banning whole.
 - **Setup check-up** (`gof2b doctor`): the usual fail2ban mistakes and what to do about them.

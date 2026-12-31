@@ -25,6 +25,7 @@ type fakeBackend struct {
 	active   []f2b.Ban
 	history  []f2b.Ban
 	unbanned []string
+	banned   []string // what Ban was asked to ban, "jail ip"
 
 	events   []f2b.Event               // the log; nil means only the bans of history are known
 	evidence map[string][]f2b.Evidence // by address
@@ -89,6 +90,19 @@ func (f *fakeBackend) History(since time.Time) ([]f2b.Ban, error) {
 func (f *fakeBackend) HistoryStart() (time.Time, bool) { return time.Time{}, false }
 func (f *fakeBackend) Source() string                  { return "test data" }
 func (f *fakeBackend) Close() error                    { return nil }
+
+func (f *fakeBackend) Ban(jail, ip string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for _, b := range f.active {
+		if b.Jail == jail && b.IP == ip {
+			return f2b.ErrAlreadyBanned
+		}
+	}
+	f.active = append(f.active, f2b.Ban{Jail: jail, IP: ip, Time: time.Now(), BanTime: 600, Count: 1})
+	f.banned = append(f.banned, jail+" "+ip)
+	return nil
+}
 
 func (f *fakeBackend) Unban(jail, ip string) error {
 	f.mu.Lock()

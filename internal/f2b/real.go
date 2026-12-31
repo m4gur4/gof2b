@@ -31,6 +31,9 @@ type Options struct {
 	// fail2ban.sqlite3 and fail2ban-client is not used. Empty means the live
 	// server.
 	DBPath string
+	// ConfigDir is fail2ban's configuration, read to tell where its exceptions
+	// are set; empty means /etc/fail2ban.
+	ConfigDir string
 	// Logs are fail2ban log files, directories or glob patterns to read the
 	// ban history from. Empty means fail2ban's own log target.
 	Logs []string
@@ -45,6 +48,7 @@ type Options struct {
 // for the ban history.
 type Real struct {
 	client   string // empty in offline mode
+	confDir  string
 	dbPath   string
 	logSpecs []string
 	now      func() time.Time
@@ -63,7 +67,10 @@ type Real struct {
 
 // Open connects to fail2ban as described by the options.
 func Open(o Options) (*Real, error) {
-	r := &Real{dbPath: o.DBPath, logSpecs: o.Logs, now: o.Now, warn: o.Warn}
+	r := &Real{dbPath: o.DBPath, logSpecs: o.Logs, now: o.Now, warn: o.Warn, confDir: o.ConfigDir}
+	if r.confDir == "" {
+		r.confDir = DefaultConfigDir
+	}
 	if r.now == nil {
 		r.now = time.Now
 	}
@@ -425,6 +432,22 @@ func (r *Real) Source() string {
 		return fmt.Sprintf("%d log file(s), %s ...", len(files), files[0].path)
 	}
 	return "database " + r.dbPath
+}
+
+// Ban bans ip in jail through fail2ban-client. fail2ban answers with the number
+// of addresses it banned: 0 means the address was banned already.
+func (r *Real) Ban(jail, ip string) error {
+	if r.client == "" {
+		return errors.New("offline mode (--db): banning needs the live fail2ban server")
+	}
+	out, err := r.run("set", jail, "banip", ip)
+	if err != nil {
+		return err
+	}
+	if strings.TrimSpace(out) == "0" {
+		return ErrAlreadyBanned
+	}
+	return nil
 }
 
 func (r *Real) Unban(jail, ip string) error {

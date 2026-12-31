@@ -121,6 +121,44 @@ func wrap(s string, width int) []string {
 	return lines
 }
 
+// wrapIndent breaks a text into lines no wider than width, the first one
+// indented by first spaces and the others by rest spaces, so that a long line
+// stays one block. A word longer than a whole line, such as a URL, is cut.
+func wrapIndent(text string, width, first, rest int) []string {
+	var lines []string
+	indent := first
+	var line []rune // the content of the line being built, without its indent
+	flush := func() {
+		lines = append(lines, strings.Repeat(" ", indent)+string(line))
+		line = line[:0]
+		indent = rest
+	}
+	for _, word := range strings.Fields(text) {
+		w := []rune(word)
+		for len(w) > 0 {
+			avail := max(width-indent, 10)
+			switch {
+			case len(line) == 0 && len(w) <= avail:
+				line = append(line, w...)
+				w = nil
+			case len(line) > 0 && len(line)+1+len(w) <= avail:
+				line = append(append(line, ' '), w...)
+				w = nil
+			case len(line) > 0:
+				flush()
+			default: // a word longer than a whole line
+				line = append(line, w[:avail]...)
+				w = w[avail:]
+				flush()
+			}
+		}
+	}
+	if len(line) > 0 || len(lines) == 0 {
+		flush()
+	}
+	return lines
+}
+
 // cut shortens a long text for a table cell.
 func cut(s string, n int) string {
 	if r := []rune(s); len(r) > n {

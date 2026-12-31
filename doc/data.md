@@ -9,13 +9,17 @@ gof2b нічого не зберігає сам. Усе, що він показ�
 | Список jail-ів | `fail2ban-client status` |
 | Чинні бани з часом і тривалістю | `fail2ban-client get <jail> banip --with-time` для кожного jail-а |
 | Розбан | `fail2ban-client set <jail> unbanip <ip>` |
+| Бан | `fail2ban-client set <jail> banip <ip>` |
+| Тривалість бану кожного jail-а | `fail2ban-client get <jail> bantime` |
+| Винятки кожного jail-а, які не можна банити | `fail2ban-client get <jail> ignoreip` і `ignoreself` |
+| Де саме задано кожен виняток | файли `/etc/fail2ban/jail.conf`, `jail.local`, `jail.d/` — лише читаються |
 | Історія банів для статистики та деталей адреси | логи fail2ban, а якщо їх немає — база fail2ban |
 | Спроби, розбани, подовження банів, попередження й помилки fail2ban | логи fail2ban |
 | Причина бану: рядки логу служби, що його викликали; номер бану | база fail2ban |
 | Файли, за якими стежить кожен jail, і його лічильники | `fail2ban-client status <jail>` |
 | Події наживо | поточний лог fail2ban, читається з кінця |
 
-На сервері програма лише читає. Єдина дія, що щось змінює, — розбан, і він виконується тільки після вашого підтвердження. Базу fail2ban програма відкриває лише для читання.
+На сервері програма лише читає. Змінюють щось лише дві дії, бан і розбан, і обидві виконуються тільки після вашого підтвердження. Базу fail2ban програма відкриває лише для читання.
 
 ## Чинні бани
 
@@ -233,13 +237,17 @@ gof2b keeps nothing of its own. Everything it shows is read from fail2ban each t
 | The list of jails | `fail2ban-client status` |
 | The bans in force, with their time and length | `fail2ban-client get <jail> banip --with-time` for each jail |
 | Unbanning | `fail2ban-client set <jail> unbanip <ip>` |
+| Banning | `fail2ban-client set <jail> banip <ip>` |
+| Each jail's ban length | `fail2ban-client get <jail> bantime` |
+| Each jail's exceptions, which must not be banned | `fail2ban-client get <jail> ignoreip` and `ignoreself` |
+| Where exactly each exception is set | the files `/etc/fail2ban/jail.conf`, `jail.local`, `jail.d/` — read only |
 | The ban history for the statistics and the address details | the fail2ban logs; without them, the fail2ban database |
 | Attempts, unbans, longer terms, fail2ban's warnings and errors | the fail2ban logs |
 | The reason of a ban: the lines of the service's log that caused it; the ban number | the fail2ban database |
 | The files each jail watches, and its counters | `fail2ban-client status <jail>` |
 | Live events | the current fail2ban log, read from its end |
 
-On the server the program only reads. The one action that changes anything is unbanning, and it happens only after you confirm it. The program opens the fail2ban database read-only.
+On the server the program only reads. Only two actions change anything, banning and unbanning, and both happen only after you confirm them. The program opens the fail2ban database read-only.
 
 ## Bans in force
 

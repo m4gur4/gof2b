@@ -33,7 +33,7 @@ const (
 )
 
 // helpHeight is the height of the help window when the terminal has room.
-const helpHeight = 28
+const helpHeight = 29
 
 const helpKeys = ` [yellow::b]Keys[-:-:-]
 
@@ -49,6 +49,7 @@ const helpKeys = ` [yellow::b]Keys[-:-:-]
  [yellow]Left Right[-]   go to the jail list, back to the bans
  [yellow]Enter[-]        details of the selected IP: its jails and history
  [yellow]u[-]            unban the selected IP (asks first)
+ [yellow]b[-]            ban an address, subnet or range: shows its country, asks the jail
  [yellow]/[-]            filter by part of an IP or jail name
  [yellow]Esc[-]          clear the filter, close a window
  [yellow]s[-]            change the sort order
@@ -222,11 +223,15 @@ type tui struct {
 	stats     *tview.TextView // bans per period, repeatedly banned IPs
 	hourly    *tview.TextView // bans per hour
 	statsFlex *tview.Flex
-	narrow    bool // the terminal is too narrow for two statistics panels
-	height    int  // of the terminal, as last drawn
+	narrow    bool    // the terminal is too narrow for two statistics panels
+	height    int     // of the terminal, as last drawn
+	width     int     // of the terminal, as last drawn
+	detailRes *lookup // what the details window shows, kept to wrap it again
+	detailNow time.Time
 	detail    *tview.TextView
 	filterBox *tview.InputField
 	findBox   *tview.InputField
+	banBox    *tview.InputField
 
 	analysisView *tview.TextView
 	liveView     *tview.TextView
@@ -264,10 +269,13 @@ func newTUI(be f2b.Backend, clock func() time.Time, offline bool, refresh time.D
 	})
 	t.findBox = barInput(" find IP: ")
 	t.findBox.SetDoneFunc(t.endFind)
+	t.banBox = barInput(" ban IP, subnet or range: ")
+	t.banBox.SetDoneFunc(t.endBan)
 	t.bottom = tview.NewPages().
 		AddPage("hints", t.footer, true, true).
 		AddPage("filter", t.filterBox, true, false).
-		AddPage("find", t.findBox, true, false)
+		AddPage("find", t.findBox, true, false).
+		AddPage("ban", t.banBox, true, false)
 
 	t.jailList = tview.NewList().ShowSecondaryText(false).SetHighlightFullLine(true)
 	t.jailList.SetBorder(true).SetTitle(" Jails ")
@@ -567,6 +575,12 @@ func (t *tui) drawStats() {
 // fit lays the statistics panels side by side on a wide terminal and one
 // above the other on a narrow one.
 func (t *tui) fit(width int) {
+	if width != t.width {
+		t.width = width
+		if t.view == viewDetail {
+			t.drawDetail(false) // wrap the details to the new width
+		}
+	}
 	narrow := width < hourlyPanelWidth+periodsPanelWidth
 	if narrow == t.narrow {
 		return
@@ -620,7 +634,7 @@ func (t *tui) drawChrome() {
 	hints := ""
 	switch t.view {
 	case viewBans:
-		hints = keyHints("Enter", "details", "u", "unban", "f", "find IP", "/", "filter", "s", "sort", "Tab <- ->", "jails", "r", "reload", "?", "help", "q", "quit")
+		hints = keyHints("Enter", "details", "u", "unban", "b", "ban", "f", "find IP", "/", "filter", "s", "sort", "Tab <- ->", "jails", "r", "reload", "?", "help", "q", "quit")
 	case viewStats:
 		hints = keyHints("Up Down", "scroll", "Tab", "other panel", "f", "find IP", "r", "reload", "?", "help", "q", "quit")
 	case viewAnalysis, viewDoctor:
@@ -628,7 +642,7 @@ func (t *tui) drawChrome() {
 	case viewLive:
 		hints = keyHints("a", "attempts on/off", "Up Down", "scroll", "f", "find IP", "?", "help", "q", "quit")
 	case viewDetail:
-		hints = keyHints("u", "unban", "f", "find another IP", "Up Down", "scroll", "Esc", "back", "?", "help")
+		hints = keyHints("u", "unban", "b", "ban", "f", "find another IP", "Up Down", "scroll", "Esc", "back", "?", "help")
 	}
 	if t.status != "" {
 		hints = t.status
@@ -779,6 +793,8 @@ func (t *tui) onKey(ev *tcell.EventKey) *tcell.EventKey {
 			t.askUnban(t.detailIP, "")
 		case r == 'f':
 			t.startFind()
+		case r == 'b':
+			t.startBan(t.detailIP)
 		case r == '?':
 			t.showHelp()
 		default:
@@ -803,6 +819,8 @@ func (t *tui) onKey(ev *tcell.EventKey) *tcell.EventKey {
 		t.showDoctor(false)
 	case r == 'f':
 		t.startFind()
+	case r == 'b':
+		t.startBan("")
 	case r == 'r' && t.view == viewAnalysis:
 		t.showAnalysis(true)
 	case r == 'r' && t.view == viewDoctor:
@@ -867,13 +885,29 @@ func (t *tui) onKey(ev *tcell.EventKey) *tcell.EventKey {
 	return nil
 }
 
+// drawDetail writes the details of the address into their window, wrapped to
+// its width. top scrolls back to the beginning.
+func (t *tui) drawDetail(top bool) {
+	if t.detailRes == nil {
+		return
+	}
+	// The window's border takes 2 columns, indent 1, and 1 is left free.
+	width := max(t.width-4, 40)
+	var buf bytes.Buffer
+	t.detailRes.render(&buf, tuiMarkup, t.detailNow, width)
+	t.detail.SetText(indent(buf.String()))
+	if top {
+		t.detail.ScrollToBeginning()
+	}
+}
+
 // openDetail shows the jails and the ban history of one address.
 func (t *tui) openDetail(ip string) {
 	target, err := parseTarget(ip)
 	if err != nil {
 		return
 	}
-	t.detailIP = ip
+	t.detailIP, t.detailRes = ip, nil
 	t.detail.SetTitle(" " + tview.Escape(ip) + " ")
 	t.detail.SetText("\n Loading the history ...").ScrollToBeginning()
 	if t.view != viewDetail {
@@ -887,11 +921,10 @@ func (t *tui) openDetail(ip string) {
 		res := buildLookup(t.be, active, events, target, "")
 		now := t.clock()
 		t.beMu.Unlock()
-		var buf bytes.Buffer
-		res.render(&buf, tuiMarkup, now)
 		t.app.QueueUpdateDraw(func() {
 			if t.detailIP == ip {
-				t.detail.SetText(indent(buf.String())).ScrollToBeginning()
+				t.detailRes, t.detailNow = res, now
+				t.drawDetail(true)
 			}
 		})
 	}()

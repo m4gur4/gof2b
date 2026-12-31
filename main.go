@@ -27,6 +27,9 @@ Usage:
   gof2b list  [--last N | --per-jail N] [--jail NAME]   banned IPs, newest first
   gof2b find  <ip>                                      all about an IP: its bans, why, its history
   gof2b unban <ip> [--jail NAME] [--yes]                unban an IP after showing its bans
+  gof2b ban   <ip|subnet|range> [--jail NAME] [--yes]   ban an address, a subnet such as 192.0.2.0/24
+                                                        or a range such as 192.0.2.10-192.0.2.40,
+                                                        after showing its country; asks for the jail
   gof2b stats                                           bans per period, per jail, per hour
   gof2b report [-o FILE]                                HTML report in one file (default gof2b-report.html)
   gof2b analyze                                         attempts, what bans achieve, repeat offenders, subnets
@@ -82,6 +85,8 @@ func main() {
 		err = cmdFind(args)
 	case "unban":
 		err = cmdUnban(args)
+	case "ban":
+		err = cmdBan(args)
 	case "stats":
 		err = cmdStats(args)
 	case "report":
@@ -327,7 +332,7 @@ func cmdFind(args []string) error {
 	if o.json {
 		return printJSON(res)
 	}
-	res.render(os.Stdout, plainMarkup, clock())
+	res.render(os.Stdout, plainMarkup, clock(), 0)
 	return nil
 }
 
@@ -357,7 +362,7 @@ func cmdUnban(args []string) error {
 	if err != nil {
 		return err
 	}
-	res.render(os.Stdout, plainMarkup, clock())
+	res.render(os.Stdout, plainMarkup, clock(), 0)
 	fmt.Println()
 	if len(res.Exact) == 0 {
 		if len(res.Covered) > 0 {

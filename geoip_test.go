@@ -85,13 +85,13 @@ func TestCountriesInOutput(t *testing.T) {
 
 	target, _ := parseTarget("145.223.149.35")
 	out.Reset()
-	buildLookup(be, active, nil, target, "").render(&out, plainMarkup, now)
+	buildLookup(be, active, nil, target, "").render(&out, plainMarkup, now, 0)
 	if !strings.Contains(out.String(), "145.223.149.35 (SG, Singapore) is banned in 1 jail(s)") {
 		t.Errorf("find output:\n%s", out.String())
 	}
 	other, _ := parseTarget("203.0.113.99")
 	out.Reset()
-	buildLookup(be, active, nil, other, "").render(&out, plainMarkup, now)
+	buildLookup(be, active, nil, other, "").render(&out, plainMarkup, now, 0)
 	if !strings.Contains(out.String(), "203.0.113.99 (CN, China) is not banned") {
 		t.Errorf("find output for an address that is not banned:\n%s", out.String())
 	}

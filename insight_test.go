@@ -379,7 +379,7 @@ func TestDossier(t *testing.T) {
 		},
 		evidence: map[string][]f2b.Evidence{"203.0.113.5": {{
 			Jail: "modsecure", Time: insightNow.Add(-20 * time.Hour), BanTime: 2 * 86400, Count: 2, Failures: 3,
-			Lines: []string{"[Sun Dec 20 10:04:34 2026] [client 203.0.113.5:1] ModSecurity: Access denied with code 403", strings.Repeat("x", 500)},
+			Lines: []string{"[Sun Dec 20 10:04:34 2026] [client 203.0.113.5:1] ModSecurity: Access denied with code 403", strings.Repeat("x", 1500)},
 		}}},
 	}
 	target, _ := parseTarget("203.0.113.5")
@@ -392,7 +392,7 @@ func TestDossier(t *testing.T) {
 		t.Errorf("neighbours %q", got)
 	}
 	var out bytes.Buffer
-	res.render(&out, plainMarkup, insightNow)
+	res.render(&out, plainMarkup, insightNow, 0)
 	text := out.String()
 	for _, s := range []string{
 		"203.0.113.5 is banned in 1 jail(s):",
@@ -407,15 +407,45 @@ func TestDossier(t *testing.T) {
 			t.Errorf("dossier lacks %q:\n%s", s, text)
 		}
 	}
-	// A long log line is cut, not dumped whole.
-	if strings.Contains(text, strings.Repeat("x", 400)) {
-		t.Error("a 500-character log line was not cut")
+	// A very long log line is cut, not dumped whole.
+	if strings.Contains(text, strings.Repeat("x", 1000)) || !strings.Contains(text, strings.Repeat("x", 999)+"…") {
+		t.Error("a 1500-character log line was not cut at 1000")
+	}
+
+	// Wrapped to a width: no line is wider, a log line keeps its continuation
+	// indented under it, and no word is lost.
+	out.Reset()
+	res.render(&out, plainMarkup, insightNow, 60)
+	var evidence []string
+	inEvidence := false
+	for _, line := range strings.Split(out.String(), "\n") {
+		if n := len([]rune(line)); n > 60 {
+			t.Errorf("a line of %d characters at width 60: %q", n, line)
+		}
+		switch {
+		case strings.HasPrefix(line, "Why modsecure banned it"):
+			inEvidence = true
+		case inEvidence && strings.HasPrefix(line, "  "):
+			evidence = append(evidence, line)
+		case inEvidence && line == "" && len(evidence) > 0:
+			inEvidence = false
+		}
+	}
+	if len(evidence) < 3 || !strings.HasPrefix(evidence[0], "  [Sun Dec 20") || !strings.HasPrefix(evidence[1], "    ") {
+		t.Fatalf("evidence not wrapped with an indent:\n%s", strings.Join(evidence, "\n"))
+	}
+	var words []string
+	for _, line := range evidence {
+		words = append(words, strings.Fields(line)...)
+	}
+	if got := strings.Join(words, " "); !strings.HasPrefix(got, "[Sun Dec 20 10:04:34 2026] [client 203.0.113.5:1] ModSecurity: Access denied with code 403") {
+		t.Errorf("words lost in wrapping: %q", got)
 	}
 
 	// An address nobody has seen.
 	nobody, _ := parseTarget("192.0.2.200")
 	out.Reset()
-	buildLookup(be, active, nil, nobody, "").render(&out, plainMarkup, insightNow)
+	buildLookup(be, active, nil, nobody, "").render(&out, plainMarkup, insightNow, 0)
 	for _, s := range []string{"192.0.2.200 is not banned in any jail.", "Nothing about 192.0.2.200 in the fail2ban log."} {
 		if !strings.Contains(out.String(), s) {
 			t.Errorf("dossier of an unknown address lacks %q:\n%s", s, out.String())

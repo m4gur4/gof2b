@@ -101,6 +101,29 @@ func parseSeconds(out string) (time.Duration, bool) {
 	return time.Duration(n) * time.Second, true
 }
 
+// parseIgnoreList reads the answer of ail2ban-client get <jail> ignoreip:
+//
+//	These IP addresses/networks are ignored:
+//	|- 127.0.0.0/8
+//	|- ::1
+//	`- admin.example.com
+//
+// or "No IP address/network is ignored" for an empty list.
+func parseIgnoreList(out string) []string {
+	var list []string
+	for _, line := range strings.Split(out, "\n") {
+		line = strings.TrimSpace(line)
+		for _, mark := range []string{"|-", "`-"} {
+			if rest, ok := strings.CutPrefix(line, mark); ok {
+				if entry := strings.TrimSpace(rest); entry != "" {
+					list = append(list, entry)
+				}
+			}
+		}
+	}
+	return list
+}
+
 // parseLogTime reads the timestamp that starts a log line.
 func parseLogTime(line string, loc *time.Location) (time.Time, bool) {
 	if len(line) < len(timeLayout) {

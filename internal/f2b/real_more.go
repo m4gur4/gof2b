@@ -201,13 +201,43 @@ func (r *Real) JailInfo() ([]JailInfo, error) {
 	}
 	var out []JailInfo
 	if r.client != "" {
+		cfg, cfgErr := readJailConfig(r.confDir)
 		for _, name := range jails {
 			status, err := r.run("status", name)
 			if err != nil {
 				return nil, err
 			}
+			var banTime int64
+			if s, err := r.run("get", name, "bantime"); err == nil {
+				banTime, _ = strconv.ParseInt(strings.TrimSpace(parseGetValue(s)), 10, 64)
+				if banTime < 0 {
+					banTime = -1
+				}
+			}
+			var ignore []string
+			if s, err := r.run("get", name, "ignoreip"); err == nil {
+				ignore = parseIgnoreList(s)
+			}
+			ignoreSelf := false
+			if s, err := r.run("get", name, "ignoreself"); err == nil {
+				ignoreSelf = strings.EqualFold(strings.TrimSpace(parseGetValue(s)), "true")
+			}
+			var where map[string]string
+			selfWhere := ""
+			if cfgErr == nil {
+				where = map[string]string{}
+				for _, e := range ignore {
+					where[e] = cfg.ignoreipWhere(name, e)
+				}
+				selfWhere = cfg.ignoreselfWhere(name)
+			}
 			out = append(out, JailInfo{
 				Name:            name,
+				BanTime:         banTime,
+				Ignore:          ignore,
+				IgnoreSelf:      ignoreSelf,
+				IgnoreWhere:     where,
+				IgnoreSelfWhere: selfWhere,
 				Files:           statusFiles(status),
 				Counters:        true,
 				CurrentlyFailed: statusNumber(status, "Currently failed:"),

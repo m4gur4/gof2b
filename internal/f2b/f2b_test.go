@@ -41,6 +41,13 @@ func TestParseClientOutput(t *testing.T) {
 	if got := parseGetValue("Current database file is:\n`- /var/lib/fail2ban/fail2ban.sqlite3\n"); got != "/var/lib/fail2ban/fail2ban.sqlite3" {
 		t.Errorf("dbfile = %q", got)
 	}
+	ignored := "These IP addresses/networks are ignored:\n|- 127.0.0.0/8\n|- ::1\n|- 192.0.2.0/24\n`- admin.example.com\n"
+	if got, want := parseIgnoreList(ignored), []string{"127.0.0.0/8", "::1", "192.0.2.0/24", "admin.example.com"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("ignoreip = %q, want %q", got, want)
+	}
+	if got := parseIgnoreList("No IP address/network is ignored\n"); len(got) != 0 {
+		t.Errorf("empty ignoreip = %q", got)
+	}
 	if got, ok := parseSeconds("Current database purge age is:\n`- 86400seconds\n"); !ok || got != 24*time.Hour {
 		t.Errorf("purge age = %v, %v", got, ok)
 	}

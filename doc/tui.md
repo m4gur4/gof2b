@@ -23,7 +23,7 @@ sudo gof2b --refresh 0      # не оновлювати автоматично
 │ sshd             2 ││ 2026-12-21 12:35:00   sshd         198.51.100.7  1     in 21h00m    │
 │                    ││ 2026-11-21 15:35:00   apache-auth  192.0.2.0/24  1     permanent    │
 └────────────────────┘└─────────────────────────────────────────────────────────────────────┘
- Enter details  u unban  f find IP  / filter  s sort  Tab <- -> jails  r reload  ? help  q quit
+ Enter details  u unban  b ban  f find IP  / filter  s sort  Tab <- -> jails  r reload  ? help  q quit
 ```
 
 Верхній і нижній рядки стоять на синій смузі, щоб не зливатися зі вмістом за будь-якої кольорової схеми термінала. Зліва вгорі на зеленому тлі — назва `gof2b`, активна вкладка виділена золотим, клавіші в підказках — золоті.
@@ -39,7 +39,7 @@ sudo gof2b --refresh 0      # не оновлювати автоматично
 | Live | `4` | бани і спроби в момент появи |
 | Doctor | `5` | перевірка налаштувань fail2ban |
 
-З будь-якої вкладки клавіша `f` відкриває [пошук адреси](#пошук-адреси).
+З будь-якої вкладки клавіша `f` відкриває [пошук адреси](#пошук-адреси), а `b` — [бан адреси чи діапазону](#бан-адреси-чи-діапазону).
 
 ## Вкладка Bans
 
@@ -132,7 +132,7 @@ sudo gof2b --refresh 0      # не оновлювати автоматично
 
 - **is banned in** — jail-и, де адреса забанена зараз, з часом бану, номером бану й залишком терміну. Якщо є база країн, біля адреси стоять код і назва країни. Для незабаненої адреси тут `is not banned in any jail`.
 - **is inside banned subnet(s)** — з'являється, якщо адреса потрапляє в забанену підмережу.
-- **Why ... banned it** — причина: рядки логу служби, через які спрацював бан, окремо для кожного jail-а. У заголовку — котрий це бан, на скільки і скільки порушень зараховано. Ці рядки fail2ban зберігає у своїй базі; показується останній бан у кожному jail-і, навіть якщо він уже закінчився. Довгі рядки обрізано до 300 символів, показано до 10 рядків; повністю їх віддає `gof2b find <ip> --json`.
+- **Why ... banned it** — причина: рядки логу служби, через які спрацював бан, окремо для кожного jail-а. У заголовку — котрий це бан, на скільки і скільки порушень зараховано. Ці рядки fail2ban зберігає у своїй базі; показується останній бан у кожному jail-і, навіть якщо він уже закінчився. Довгі рядки переносяться по ширині вікна, продовження зсунуте вправо, щоб кожен рядок логу читався окремим блоком; якщо змінити розмір вікна, текст переноситься заново. Рядки, довші за 1000 символів, обрізано, показано до 10 рядків; повністю їх віддає `gof2b find <ip> --json`.
 - **In the fail2ban log** — підсумок і стрічка подій з логу fail2ban, найновіші вгорі, до 30 подій:
 
   | Подія | Значення |
@@ -147,7 +147,86 @@ sudo gof2b --refresh 0      # не оновлювати автоматично
   Якщо fail2ban не пише лог у файл, замість стрічки буде список банів `Ban history`.
 - **other banned address(es) in** — скільки ще адрес тієї самої підмережі `/24` зараз забанено, з першими вісьмома. Багато сусідів означає одного оператора; див. [підмережі в аналізі](analysis.md#banned-addresses-by-subnet--забанені-адреси-за-підмережами).
 
-Стрілки прокручують текст, `←` `→` — вбік, якщо рядки не вміщаються. `u` — розбанити цю адресу. `f` — шукати іншу. `Esc`, `Backspace` або `q` — назад.
+Стрілки прокручують текст. Сторінкою вбік, `←` `→`, доводиться гортати хіба що широкі таблиці у вузькому терміналі: текст переноситься сам. `u` — розбанити цю адресу, `b` — забанити її. `f` — шукати іншу. `Esc`, `Backspace` або `q` — назад.
+
+## Бан адреси чи діапазону
+
+Клавіша `b` на будь-якій вкладці. Внизу з'являється рядок `ban IP, subnet or range:` — введіть, що забанити, і натисніть `Enter`. У вікні деталей адреси `b` одразу підставляє цю адресу: зручно знайти адресу клавішею `f`, подивитися, що вона робила, і тут же її забанити.
+
+Можна ввести:
+
+| Що | Приклад |
+|---|---|
+| одну адресу | `203.0.113.7`, `2001:db8::1` |
+| підмережу | `203.0.113.0/24` |
+| діапазон | `203.0.113.10-203.0.113.40` |
+
+Діапазон fail2ban сам не приймає, тож програма розбиває його на найменший набір підмереж, що покриває рівно його, і банить кожну. Якщо таких підмереж виходить понад 32, програма просить увести одну підмережу й підказує, яку саме. Підмережу, записану з ненульовими бітами адреси (`203.0.113.77/24`), програма вирівнює (`203.0.113.0/24`) і попереджає про це.
+
+Далі відкривається вікно з усім, що відомо про ціль, і списком jail-ів:
+
+```
+╔═════════════════════════════════════ Ban ══════════════════════════════════════╗
+║                                                                                ║
+║  203.0.113.100-203.0.113.200: 101 addresses, banned as 6 subnets:              ║
+║    203.0.113.100/30 203.0.113.104/29 203.0.113.112/28 203.0.113.128/26 ...     ║
+║  Countries: RU Russia 63%, CN China 28%, unknown 9%                            ║
+║  In the fail2ban log: 1 attempt(s), 0 ban(s), last seen 2026-12-30 11:00:00    ║
+║                                                                                ║
+║  Ban it in which jail?                                                         ║
+║   blacklist   bans for ever, 0 banned now                                      ║
+║   sshd        bans for 1d00h, 1 banned now                                     ║
+║   web         bans for 10m00s, 0 banned now                                    ║
+║                                                                                ║
+║  Up Down choose  Enter ban in this jail  Esc cancel                            ║
+╚════════════════════════════════════════════════════════════════════════════════╝
+```
+
+- **Країна.** Для однієї адреси — її країна. Для підмережі чи діапазону — частки країн: які частини адрес належать якій країні за базою. `unknown` — адреси, яких база не знає. Без [бази країн](data.md#країни-geoip) рядка немає.
+- **Already banned** — ціль уже забанена в цьому jail-і; такий jail у списку не пропонується.
+- **Inside a banned subnet** — ціль лежить у підмережі, яку вже забанено.
+- **Banned now inside it** — скільки чинних банів уже є всередині підмережі чи діапазону.
+- **In the fail2ban log** — скільки спроб і банів цих адрес є в лозі fail2ban.
+- **Jail-и** — кожен із тривалістю бану (`bantime`) і кількістю чинних банів.
+
+Стрілками виберіть jail і натисніть `Enter`. Програма спитає ще раз, назвавши ціль, jail і тривалість бану; курсор стоїть на `Cancel`, тож випадковий `Enter` нічого не забанить. `Esc` скасовує на будь-якому кроці.
+
+Бан діє стільки, скільки задано в `bantime` вибраного jail-а. Після бану в нижньому рядку з'являється підсумок, а дані оновлюються.
+
+### Що програма не дасть забанити і про що попередить
+
+Програма **відмовиться** банити:
+
+- адреси localhost (`127.0.0.0/8`, `::1`), link-local, multicast, зарезервовані й широкомовну `255.255.255.255`, мережу `0.0.0.0/8`;
+- діапазони, ширші за `/8` для IPv4 чи `/16` для IPv6: такий бан закрив би величезну частину інтернету.
+
+Програма **поважає винятки fail2ban**: адреси й підмережі з `ignoreip` (у `jail.local`, `jail.d/` чи `[DEFAULT]`) fail2ban ніколи не банить, і через gof2b їх забанити теж не можна. Не можна забанити ні сам виняток, ні підмережу чи діапазон, що його містить. Винятки програма питає в самого fail2ban (`fail2ban-client get <jail> ignoreip`), тож бачить їх такими, як fail2ban їх застосовує, разом з успадкованими з `[DEFAULT]`. Імена хостів у `ignoreip` розв'язуються. Якщо в jail-і ввімкнено `ignoreself` (так за замовчуванням), винятками вважаються й адреси самого сервера.
+
+Досить, щоб ціль була винятком хоча б одного jail-а: програма відмовляє банити її будь-де, бо бан в іншому jail-і однаково відрізав би адресу, яку мали не банити ніколи. У вікні видно кожен такий виняток і де саме його задано:
+
+```n  NOT BANNED: it is an exception of fail2ban, which never bans its exceptions:
+    ignoreip 192.0.2.5 in sshd, web — /etc/fail2ban/jail.local, line 3, [DEFAULT]
+    ignoreip 198.51.100.0/24 in web — /etc/fail2ban/jail.d/web.local, line 4, [web]
+```
+
+Місце програма знаходить, читаючи файли fail2ban у `/etc/fail2ban` у тому порядку, в якому їх читає сам fail2ban: `jail.conf`, `jail.d/*.conf`, `jail.local`, `jail.d/*.local`. Показано файл, рядок і секцію — `[DEFAULT]` або секцію jail-а; значення, перенесені на наступні рядки, теж знаходяться. Якщо винятку немає в жодному файлі, програма так і пише: найімовірніше, його додали без конфігу, командою `fail2ban-client set <jail> addignoreip`. Для `ignoreself` показано, де його ввімкнено, або що це типове значення fail2ban.
+
+Якщо ім'я хоста з `ignoreip` не розв'язується, перевірити його неможливо, і програма попереджає про це.
+
+Тоді у вікні буде червоне `NOT BANNED` з поясненням, і списку jail-ів не буде.
+
+Програма **попередить** червоним `WARNING`, але дозволить забанити, якщо ціль:
+
+- містить адресу вашої SSH-сесії — ви б заблокували самі себе;
+- містить адресу самого сервера;
+- лежить у приватній мережі (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, `100.64.0.0/10`, `fc00::/7`) — можна відрізати машини власної мережі;
+- є великим діапазоном: ширшим за `/16` для IPv4 чи `/48` для IPv6.
+
+Попередження повторюються у вікні підтвердження.
+
+Адресу SSH-сесії програма бере зі змінних середовища `SSH_CONNECTION` або `SSH_CLIENT`. `sudo` зазвичай їх не передає, тож під `sudo` ця перевірка може не спрацювати; надійніше запускати gof2b у сесії, відкритій безпосередньо як root, або перевіряти адресу самому.
+
+У режимі `offline copy` бан недоступний: він працює лише на сервері з fail2ban.
 
 ## Розбан
 
@@ -263,6 +342,7 @@ sudo gof2b --refresh 0      # не оновлювати автоматично
 | `←` `→` | на вкладці Bans: у список jail-ів, назад у таблицю |
 | `Enter` | деталі вибраної адреси; у списку jail-ів — перейти до його банів |
 | `u` | розбанити вибрану адресу |
+| `b` | забанити адресу, підмережу чи діапазон; у вікні деталей — показану адресу |
 | `/` | фільтр таблиці банів |
 | `Esc` | прибрати фільтр, закрити вікно, скасувати введення |
 | `s` | змінити сортування |
@@ -309,7 +389,7 @@ Without the flag the data is refreshed once a minute. To refresh at once, press 
 │ sshd             2 ││ 2026-12-21 12:35:00   sshd         198.51.100.7  1     in 21h00m    │
 │                    ││ 2026-11-21 15:35:00   apache-auth  192.0.2.0/24  1     permanent    │
 └────────────────────┘└─────────────────────────────────────────────────────────────────────┘
- Enter details  u unban  f find IP  / filter  s sort  Tab <- -> jails  r reload  ? help  q quit
+ Enter details  u unban  b ban  f find IP  / filter  s sort  Tab <- -> jails  r reload  ? help  q quit
 ```
 
 The top and the bottom line sit on a blue bar, so that they stand apart from the content whatever colours the terminal uses. At the top left, on green, is the name `gof2b`; the active tab is in gold, and so are the keys in the hints.
@@ -325,7 +405,7 @@ The top and the bottom line sit on a blue bar, so that they stand apart from the
 | Live | `4` | bans and attempts as they happen |
 | Doctor | `5` | a check-up of the fail2ban setup |
 
-From any tab, the `f` key opens the [address search](#finding-an-address).
+From any tab, the `f` key opens the [address search](#finding-an-address), and `b` [banning an address or a range](#banning-an-address-or-a-range).
 
 ## Bans tab
 
@@ -418,7 +498,7 @@ The parts from top to bottom:
 
 - **is banned in** — the jails where the address is banned now, with the time of the ban, the ban number and the time left. With a country database, the code and name of the country follow the address. For an address not banned this reads `is not banned in any jail`.
 - **is inside banned subnet(s)** — appears when the address falls within a banned subnet.
-- **Why ... banned it** — the reason: the lines of the service's log that triggered the ban, for each jail. The heading tells which ban it is, for how long, and how many failures were counted. fail2ban keeps these lines in its database; the last ban in each jail is shown, even when it is over. Long lines are cut to 300 characters, and up to 10 lines are shown; `gof2b find <ip> --json` gives them in full.
+- **Why ... banned it** — the reason: the lines of the service's log that triggered the ban, for each jail. The heading tells which ban it is, for how long, and how many failures were counted. fail2ban keeps these lines in its database; the last ban in each jail is shown, even when it is over. Long lines are wrapped to the width of the window, their continuation indented, so that each log line reads as a block of its own; when the window is resized, the text is wrapped again. Lines longer than 1000 characters are cut, and up to 10 lines are shown; `gof2b find <ip> --json` gives them in full.
 - **In the fail2ban log** — a summary and the events of the fail2ban log, the newest on top, up to 30 of them:
 
   | Event | Meaning |
@@ -433,7 +513,86 @@ The parts from top to bottom:
   If fail2ban does not log to a file, a list of bans, `Ban history`, stands in for the events.
 - **other banned address(es) in** — how many more addresses of the same `/24` subnet are banned now, with the first eight. Many neighbours mean one operator; see [subnets in the analysis](analysis.md#banned-addresses-by-subnet).
 
-The arrows scroll the text, `←` `→` sideways when the lines are wider than the window. `u` unbans this address. `f` looks up another one. `Esc`, `Backspace` or `q` go back.
+The arrows scroll the text. Sideways scrolling with `←` `→` is needed at most for wide tables in a narrow terminal: the text wraps by itself. `u` unbans this address, `b` bans it. `f` looks up another one. `Esc`, `Backspace` or `q` go back.
+
+## Banning an address or a range
+
+Press `b` on any tab. A `ban IP, subnet or range:` line appears at the bottom: type what to ban and press `Enter`. In the details window of an address, `b` fills in that address: look an address up with `f`, see what it did, and ban it right there.
+
+You can type:
+
+| What | Example |
+|---|---|
+| one address | `203.0.113.7`, `2001:db8::1` |
+| a subnet | `203.0.113.0/24` |
+| a range | `203.0.113.10-203.0.113.40` |
+
+fail2ban does not take a range itself, so the program splits it into the fewest subnets that cover exactly it and bans each. If that takes more than 32 subnets, the program asks for one subnet instead and suggests which. A subnet written with host bits set (`203.0.113.77/24`) is aligned (`203.0.113.0/24`), with a warning.
+
+Then a window opens with everything known about the target and the list of jails:
+
+```
+╔═════════════════════════════════════ Ban ══════════════════════════════════════╗
+║                                                                                ║
+║  203.0.113.100-203.0.113.200: 101 addresses, banned as 6 subnets:              ║
+║    203.0.113.100/30 203.0.113.104/29 203.0.113.112/28 203.0.113.128/26 ...     ║
+║  Countries: RU Russia 63%, CN China 28%, unknown 9%                            ║
+║  In the fail2ban log: 1 attempt(s), 0 ban(s), last seen 2026-12-30 11:00:00    ║
+║                                                                                ║
+║  Ban it in which jail?                                                         ║
+║   blacklist   bans for ever, 0 banned now                                      ║
+║   sshd        bans for 1d00h, 1 banned now                                     ║
+║   web         bans for 10m00s, 0 banned now                                    ║
+║                                                                                ║
+║  Up Down choose  Enter ban in this jail  Esc cancel                            ║
+╚════════════════════════════════════════════════════════════════════════════════╝
+```
+
+- **Country.** For one address, its country. For a subnet or a range, the shares of the countries: which part of the addresses belongs to which country according to the database. `unknown` is the part the database does not know. Without a [country database](data.md#countries-geoip) the line is not there.
+- **Already banned** — the target is banned in that jail already; such a jail is not offered.
+- **Inside a banned subnet** — the target lies in a subnet that is banned already.
+- **Banned now inside it** — how many bans in force there already are inside the subnet or range.
+- **In the fail2ban log** — how many attempts and bans of these addresses the fail2ban log has.
+- **The jails** — each with its ban length (`bantime`) and its number of bans in force.
+
+Choose a jail with the arrows and press `Enter`. The program asks once more, naming the target, the jail and the ban length; the cursor starts on `Cancel`, so a stray `Enter` bans nothing. `Esc` cancels at any step.
+
+The ban lasts as long as the chosen jail's `bantime`. After the ban, the bottom line tells what was done and the data is refreshed.
+
+### What the program refuses to ban, and what it warns about
+
+The program **refuses** to ban:
+
+- localhost addresses (`127.0.0.0/8`, `::1`), link-local, multicast and reserved addresses, the broadcast `255.255.255.255`, the `0.0.0.0/8` network;
+- ranges wider than `/8` for IPv4 or `/16` for IPv6: such a ban would shut off a huge part of the internet.
+
+The program **respects the exceptions of fail2ban**: the addresses and subnets of `ignoreip` (in `jail.local`, `jail.d/` or `[DEFAULT]`) are never banned by fail2ban, and they cannot be banned through gof2b either. Neither the exception itself nor a subnet or range that contains it can be banned. The program asks fail2ban itself for the exceptions (`fail2ban-client get <jail> ignoreip`), so it sees them as fail2ban applies them, those inherited from `[DEFAULT]` included. Host names in `ignoreip` are resolved. When a jail has `ignoreself` on (the default), the server's own addresses count as exceptions too.
+
+It is enough for the target to be an exception of one jail: the program refuses to ban it anywhere, since a ban in another jail would still shut out an address meant never to be banned. The window shows each such exception and where exactly it is set:
+
+```n  NOT BANNED: it is an exception of fail2ban, which never bans its exceptions:
+    ignoreip 192.0.2.5 in sshd, web — /etc/fail2ban/jail.local, line 3, [DEFAULT]
+    ignoreip 198.51.100.0/24 in web — /etc/fail2ban/jail.d/web.local, line 4, [web]
+```
+
+The program finds the place by reading the fail2ban files in `/etc/fail2ban` in the order fail2ban itself reads them: `jail.conf`, `jail.d/*.conf`, `jail.local`, `jail.d/*.local`. It shows the file, the line and the section — `[DEFAULT]` or the jail's own; values continued on the following lines are found too. When the exception is in none of the files, the program says so: most likely it was added without the configuration, with `fail2ban-client set <jail> addignoreip`. For `ignoreself` it shows where it is turned on, or that it is fail2ban's default.
+
+When a host name of `ignoreip` does not resolve, it cannot be checked, and the program warns about it.
+
+The window then shows a red `NOT BANNED` with the reason, and no list of jails.
+
+The program **warns** in red with `WARNING`, but lets you ban, when the target:
+
+- contains the address of your SSH session: you would lock yourself out;
+- contains an address of the server itself;
+- lies in a private network (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, `100.64.0.0/10`, `fc00::/7`): it can cut off machines of your own network;
+- is a large range: wider than `/16` for IPv4 or `/48` for IPv6.
+
+The warnings are repeated in the confirmation window.
+
+The program takes the address of the SSH session from the `SSH_CONNECTION` or `SSH_CLIENT` environment variables. `sudo` usually does not pass them on, so under `sudo` this check may not work; it is safer to run gof2b in a session opened as root directly, or to check the address yourself.
+
+In `offline copy` mode banning is not available: it works only on the server running fail2ban.
 
 ## Unbanning
 
@@ -549,6 +708,7 @@ The check-up runs by itself once, when the program starts. If it finds something
 | `←` `→` | on the Bans tab: to the jail list, back to the table |
 | `Enter` | details of the selected address; in the jail list, go to its bans |
 | `u` | unban the selected address |
+| `b` | ban an address, a subnet or a range; in the details window, the address shown |
 | `/` | filter the table of bans |
 | `Esc` | remove the filter, close a window, cancel typing |
 | `s` | change the sort order |

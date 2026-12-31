@@ -15,10 +15,10 @@ import (
 )
 
 const (
-	evidenceLines   = 10  // log lines shown per jail
-	evidenceWidth   = 300 // characters of a log line shown
-	dossierEvents   = 30  // log events shown
-	dossierNearby   = 8   // neighbouring addresses listed
+	evidenceLines   = 10   // log lines shown per jail
+	evidenceWidth   = 1000 // characters of a log line shown
+	dossierEvents   = 30   // log events shown
+	dossierNearby   = 8    // neighbouring addresses listed
 	eventLabelFound = "attempt"
 )
 
@@ -177,7 +177,31 @@ func eventLabel(e f2b.Event) string {
 	return string(e.Kind)
 }
 
-func (l *lookup) render(w io.Writer, m markup, now time.Time) {
+// render writes the lookup as text. A width above 0 wraps the long lines to it,
+// for the TUI; 0 leaves the wrapping to the terminal.
+func (l *lookup) render(w io.Writer, m markup, now time.Time, width int) {
+	// heading and para write a heading or a plain line, wrapped to the width.
+	heading := func(format string, args ...any) {
+		text := fmt.Sprintf(format, args...)
+		if width <= 0 {
+			m.heading(w, "%s", text)
+			return
+		}
+		for _, line := range wrap(text, width) {
+			fmt.Fprintf(w, "%s%s%s\n", m.head, m.esc(line), m.off)
+		}
+		fmt.Fprintln(w)
+	}
+	para := func(text string) {
+		lines := []string{text}
+		if width > 0 {
+			lines = wrap(text, width)
+		}
+		for _, line := range lines {
+			fmt.Fprintln(w, m.esc(line))
+		}
+	}
+
 	who := l.Target
 	switch {
 	case l.Country != "" && l.CountryName != "":
@@ -186,14 +210,14 @@ func (l *lookup) render(w io.Writer, m markup, now time.Time) {
 		who = withCountry(l.Target, l.Country)
 	}
 	if len(l.Exact) == 0 {
-		fmt.Fprintf(w, "%s is not banned in any jail.\n", who)
+		para(who + " is not banned in any jail.")
 	} else {
-		m.heading(w, "%s is banned in %d jail(s):", who, len(l.Exact))
+		heading("%s is banned in %d jail(s):", who, len(l.Exact))
 		writeBans(w, m, l.Exact, now)
 	}
 	if len(l.Covered) > 0 {
 		fmt.Fprintln(w)
-		m.heading(w, "%s is inside %d banned subnet(s):", l.Target, len(l.Covered))
+		heading("%s is inside %d banned subnet(s):", l.Target, len(l.Covered))
 		writeBans(w, m, l.Covered, now)
 	}
 
@@ -217,7 +241,7 @@ func (l *lookup) render(w io.Writer, m markup, now time.Time) {
 		if len(facts) > 0 {
 			what += " (" + strings.Join(facts, ", ") + ")"
 		}
-		m.heading(w, "%s:", what)
+		heading("%s:", what)
 		if len(e.Lines) == 0 {
 			fmt.Fprintln(w, "  the database kept no log lines for this ban")
 		}
@@ -226,7 +250,15 @@ func (l *lookup) render(w io.Writer, m markup, now time.Time) {
 				fmt.Fprintf(w, "  ... and %d more line(s)\n", len(e.Lines)-i)
 				break
 			}
-			fmt.Fprintf(w, "  %s\n", m.esc(cut(strings.TrimSpace(line), evidenceWidth)))
+			line = cut(strings.TrimSpace(line), evidenceWidth)
+			if width <= 0 {
+				fmt.Fprintf(w, "  %s\n", m.esc(line))
+				continue
+			}
+			// A wrapped log line keeps its continuation indented under it.
+			for _, part := range wrapIndent(line, width, 2, 4) {
+				fmt.Fprintln(w, m.esc(part))
+			}
 		}
 	}
 	if l.evidenceErr != nil {
@@ -243,12 +275,12 @@ func (l *lookup) render(w io.Writer, m markup, now time.Time) {
 	case l.historyErr != nil:
 		fmt.Fprintf(w, "%sNo history: %s%s\n", m.note, m.esc(l.historyErr.Error()), m.off)
 	case len(l.Events) == 0:
-		fmt.Fprintf(w, "Nothing about %s in the fail2ban log%s.\n", l.Target, since)
+		para(fmt.Sprintf("Nothing about %s in the fail2ban log%s.", l.Target, since))
 	case !l.hasLog:
-		m.heading(w, "Ban history%s, %d ban(s):", since, len(l.History))
+		heading("Ban history%s, %d ban(s):", since, len(l.History))
 		writeHistory(w, m, l.History)
 	default:
-		m.heading(w, "In the fail2ban log%s: %d attempt(s), %d ban(s), first seen %s, last seen %s",
+		heading("In the fail2ban log%s: %d attempt(s), %d ban(s), first seen %s, last seen %s",
 			since, l.Attempts, len(l.History), fmtTime(*l.FirstSeen), fmtTime(*l.LastSeen))
 		var rows []string
 		for i, e := range l.Events {
@@ -265,13 +297,13 @@ func (l *lookup) render(w io.Writer, m markup, now time.Time) {
 
 	if len(l.Neighbours) > 0 {
 		fmt.Fprintln(w)
-		m.heading(w, "%d other banned address(es) in %s:", len(l.Neighbours), l.Subnet)
+		heading("%d other banned address(es) in %s:", len(l.Neighbours), l.Subnet)
 		shown := l.Neighbours
 		rest := ""
 		if len(shown) > dossierNearby {
 			rest = fmt.Sprintf(" ... and %d more", len(shown)-dossierNearby)
 			shown = shown[:dossierNearby]
 		}
-		fmt.Fprintf(w, "%s%s\n", strings.Join(shown, "  "), rest)
+		para(strings.Join(shown, "  ") + rest)
 	}
 }

@@ -43,6 +43,9 @@ func (b Ban) ActiveAt(now time.Time) bool {
 // ErrNotBanned is returned by Unban when the IP was not banned in the jail.
 var ErrNotBanned = errors.New("not banned in this jail")
 
+// ErrAlreadyBanned is returned by Ban when the IP was banned in the jail already.
+var ErrAlreadyBanned = errors.New("already banned in this jail")
+
 // Backend is a source of fail2ban data. The command line, and later the TUI
 // and the HTML report, only talk to this interface.
 type Backend interface {
@@ -73,6 +76,8 @@ type Backend interface {
 	LogPath() string
 	// Unban removes the ban of ip in jail.
 	Unban(jail, ip string) error
+	// Ban bans ip, an address or a subnet, in jail, for the jail's bantime.
+	Ban(jail, ip string) error
 	// Source describes where the history comes from, for report headers.
 	Source() string
 	Close() error
