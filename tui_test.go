@@ -266,7 +266,7 @@ func TestTUI(t *testing.T) {
 	term.waitFor("Banned IPs: 4 ")
 
 	term.typeText("?")
-	term.waitFor("0.9.0  by Sandy", "Keys")
+	term.waitFor(version+"  by Sandy", "Keys")
 	term.dump("5-help")
 	term.typeText("x")
 

@@ -230,7 +230,7 @@ gof2b version
 ```
 
 ```
-gof2b 0.9.0 by Sandy
+gof2b 0.10.0 by Sandy
 Copyright (C) 2026 Sandy
 License GPLv3+: GNU GPL version 3 or later <https://gnu.org/licenses/gpl.html>.
 This is free software: you are free to change and redistribute it.
@@ -627,7 +627,7 @@ gof2b version
 ```
 
 ```
-gof2b 0.9.0 by Sandy
+gof2b 0.10.0 by Sandy
 Copyright (C) 2026 Sandy
 License GPLv3+: GNU GPL version 3 or later <https://gnu.org/licenses/gpl.html>.
 This is free software: you are free to change and redistribute it.

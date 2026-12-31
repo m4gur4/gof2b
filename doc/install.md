@@ -76,7 +76,7 @@ go install github.com/m4gur4/gof2b@latest
 sudo install -m 755 ~/go/bin/gof2b /usr/local/bin/gof2b
 ```
 
-Номер версії записано в `version.go`. Під час збірки його можна задати іншим, не змінюючи коду: додайте до `-ldflags` `-X main.version=0.9.1`.
+Номер версії записано в `version.go`. Під час збірки його можна задати іншим, не змінюючи коду: додайте до `-ldflags` `-X main.version=0.10.1`.
 
 Перевірка коду перед збіркою: `go test ./...`.
 
@@ -159,6 +159,6 @@ go install github.com/m4gur4/gof2b@latest
 sudo install -m 755 ~/go/bin/gof2b /usr/local/bin/gof2b
 ```
 
-The version number is in `version.go`. A build can set another one without changing the code: add `-X main.version=0.9.1` to `-ldflags`.
+The version number is in `version.go`. A build can set another one without changing the code: add `-X main.version=0.10.1` to `-ldflags`.
 
 To test the code before building: `go test ./...`.
